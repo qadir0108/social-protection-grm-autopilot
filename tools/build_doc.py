@@ -114,9 +114,9 @@ financing partner's environmental and social framework requirements for grievanc
 
 if __name__ == "__main__":
     build(dict(
-        title="Social Protection GRM Autopilot", kicker="Design document · n8n + Claude · on-premise Oracle on Exadata",
+        title="Social Protection GRM Autopilot", kicker="AI transformation blueprint · BISP · n8n + Claude · on-premise Oracle on Exadata",
         subtitle="Grievance redress, beneficiary messaging in Urdu, payment reconciliation and donor results reporting, with officers deciding every case.",
-        disclaimer="Illustrative reference design for programmes such as BISP; not affiliated with BISP, the Government of Pakistan or the World Bank.",
+        disclaimer="AI transformation blueprint for BISP by Kamran Qadir, who was Software Development Consultant on the Benazir Income Support Programme (BISP) platform, 2012–2016: the grievance, payment and reporting processes he worked on, re-designed with AI agents, n8n and human approval gates. Independent work; it contains no beneficiary data.",
         out=ROOT / "docs" / "Social-Protection-GRM-Autopilot-Design.html", images="images",
         wf_paths=sorted((ROOT / "workflows").glob("*.json")), systems=SYSTEMS,
         triggers={"SPGIntakeTriage01": "SMS, WhatsApp, portal webhooks; tablets every 15 min", "SPGBeneficiaryMsg": "Called by other workflows",

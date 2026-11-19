@@ -13,6 +13,7 @@ import json
 import os
 import re
 import subprocess
+import tempfile
 from pathlib import Path
 
 LC = "@n8n/n8n-nodes-langchain."
@@ -259,7 +260,7 @@ def to_png(svg_path: Path, w: int, h: int):
     png = svg_path.with_suffix(".png")
     page = svg_path.with_suffix(".view.html")
     page.write_text(f"<html><body style='margin:0'><img src='{svg_path.name}' width='{w}' height='{h}'></body></html>", encoding="utf-8")
-    prof = Path(os.environ.get("TEMP", "/tmp")) / "archdiag-chrome"
+    prof = Path(tempfile.mkdtemp(prefix="archdiag-chrome-"))
     subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", f"--user-data-dir={prof}", "--force-device-scale-factor=2",
                     f"--window-size={w},{h}", f"--screenshot={png}", page.as_uri()], check=True, capture_output=True, timeout=90)
     page.unlink()

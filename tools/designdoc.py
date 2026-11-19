@@ -11,6 +11,7 @@ import json
 import os
 import re
 import subprocess
+import tempfile
 from pathlib import Path
 
 from archdiagrams import CHROME, classify, real, short
@@ -96,7 +97,7 @@ def build(cfg: dict):
 <div class="sub">{e(cfg['subtitle'])}</div>
 <div class="stats"><div class="stat"><b>{len(flows)}</b><span>n8n workflows</span></div><div class="stat"><b>{total}</b><span>nodes</span></div>
 <div class="stat"><b>{ai}</b><span>AI steps (Claude)</span></div><div class="stat"><b>{gates}</b><span>human gates</span></div></div>
-<div class="meta">Kamran Qadir · Software Architect · {e(cfg.get('date', 'November 2026'))}<br>{e(cfg.get('disclaimer', ''))}</div></div>"""]
+<div class="meta">{e(cfg.get('author', 'Kamran Qadir · AI Automation Expert & AI Transformation Lead · Founder & Chief Architect, Transynq'))} · {e(cfg.get('date', 'November 2026'))}<br>{e(cfg.get('disclaimer', ''))}</div></div>"""]
     body.append(cfg.get("sections_before", ""))
     body.append('<h2 class="pb">Solution architecture</h2>')
     body.append(figure(arch_by_idx[0], "Solution architecture generated from the workflow JSON: inputs on the left, workflows in the middle, systems on the right; Claude above, human gates and audit below."))
@@ -133,9 +134,11 @@ def build(cfg: dict):
     out = Path(cfg["out"]).resolve()
     out.write_text(f"<!doctype html><html><head><meta charset='utf-8'><title>{e(cfg['title'])}</title><style>{css}</style></head><body>{''.join(body)}</body></html>", encoding="utf-8")
     pdf = out.with_suffix(".pdf")
-    prof = Path(os.environ.get("TEMP", "/tmp")) / "designdoc-chrome"
+    prof = Path(tempfile.mkdtemp(prefix="designdoc-chrome-"))
     subprocess.run([CHROME, "--headless=new", "--disable-gpu", f"--user-data-dir={prof}", "--no-pdf-header-footer",
                     f"--print-to-pdf={pdf}", out.as_uri()], check=True, capture_output=True, timeout=180)
+    if not pdf.exists() or pdf.stat().st_mtime < out.stat().st_mtime:
+        raise RuntimeError(f"Chrome did not write {pdf}")
     print(f"{pdf}  ({len(flows)} workflows, {total} nodes, {ai} AI steps, {gates} gates)")
     return pdf
 
