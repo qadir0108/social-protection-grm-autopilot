@@ -54,7 +54,7 @@ def system_of(n, systems):
     if t in systems:
         return systems[t]
     if t == "httpRequest":
-        m = re.search(r"env\.([A-Z_]+)", str(n["parameters"].get("url", "")))
+        m = re.match(r"=\{\{\s*\$env\.([A-Z_]+)", str(n["parameters"].get("url", "")))  # host comes from an env var
         key = m.group(1) if m else "HTTP"
         return systems.get(key, key.replace("_URL", "").replace("_API", "").replace("_", " ").title() + " API")
     return {"postgres": "Postgres", "oracleDatabase": "Oracle Database", "microsoftSql": "Azure SQL Database",
@@ -189,7 +189,7 @@ def scenario_svg(flows, title, systems, names_by_id, channels_note=""):
     for f in flows:
         L, models, logic = classify(f, systems, names_by_id)
         calls = [x for x in L["out"] if x.startswith("Runs: ")]
-        sysset = sorted({re.sub(r" ×\d+$", "", s) for s in L["sys"]} | ({"Gmail"} if any("Gmail" in x for x in L["sys"]) else set()))
+        sysset = sorted({re.sub(r" ×\d+$", "", s) for s in L["sys"]})
         info.append({"f": f, "L": L, "models": models, "sys": sysset, "calls": [c[6:] for c in calls]})
     all_sys = sorted({s for i in info for s in i["sys"]})
     top, rowh = 150, 92
