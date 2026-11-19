@@ -41,14 +41,15 @@
     },
     {
       "parameters": {
-        "operation": "executeQuery",
-        "query": "SELECT count(*) FILTER (WHERE resolved_at - created_at <= interval '15 days') * 100.0 / NULLIF(count(*),0) AS pct_resolved_15d, count(*) AS grievances, count(*) FILTER (WHERE category = 'unauthorised_deduction') AS fraud_reports FROM cases WHERE created_at >= date_trunc('quarter', now()) - interval '3 months' AND created_at < date_trunc('quarter', now())",
+        "resource": "database",
+        "operation": "execute",
+        "query": "SELECT ROUND(100 * COUNT(CASE WHEN resolved_at - created_at <= 15 THEN 1 END) / NULLIF(COUNT(*), 0), 1) AS \"pct_resolved_15d\", COUNT(*) AS \"grievances\", COUNT(CASE WHEN category = 'unauthorised_deduction' THEN 1 END) AS \"fraud_reports\" FROM GRM_RO.V_CASES WHERE created_at >= ADD_MONTHS(TRUNC(SYSDATE, 'Q'), -3) AND created_at < TRUNC(SYSDATE, 'Q')",
         "options": {}
       },
       "id": "313d9399-b221-534e-9533-5b60e229744c",
       "name": "GRM indicators",
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.6,
+      "type": "n8n-nodes-base.oracleDatabase",
+      "typeVersion": 1,
       "position": [
         230,
         -160
@@ -56,14 +57,15 @@
     },
     {
       "parameters": {
-        "operation": "executeQuery",
-        "query": "SELECT sum(paid)*100.0/NULLIF(sum(due),0) AS payment_success_pct, sum(paid) FILTER (WHERE gender='F')*100.0/NULLIF(sum(paid),0) AS pct_paid_to_women, sum(paid) FILTER (WHERE channel <> 'cash')*100.0/NULLIF(sum(paid),0) AS digital_share_pct FROM payment_cycle_summary WHERE cycle_end >= date_trunc('quarter', now()) - interval '3 months' AND cycle_end < date_trunc('quarter', now())",
+        "resource": "database",
+        "operation": "execute",
+        "query": "SELECT ROUND(100 * SUM(paid) / NULLIF(SUM(due), 0), 2) AS \"payment_success_pct\", ROUND(100 * SUM(CASE WHEN gender = 'F' THEN paid END) / NULLIF(SUM(paid), 0), 1) AS \"pct_paid_to_women\", ROUND(100 * SUM(CASE WHEN channel <> 'cash' THEN paid END) / NULLIF(SUM(paid), 0), 1) AS \"digital_share_pct\" FROM GRM_RO.V_PAYMENT_CYCLE_SUMMARY WHERE cycle_end >= ADD_MONTHS(TRUNC(SYSDATE, 'Q'), -3) AND cycle_end < TRUNC(SYSDATE, 'Q')",
         "options": {}
       },
       "id": "f6bc2454-807d-5393-a8b4-234f8fa73857",
       "name": "Payment indicators",
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.6,
+      "type": "n8n-nodes-base.oracleDatabase",
+      "typeVersion": 1,
       "position": [
         230,
         0
@@ -71,14 +73,15 @@
     },
     {
       "parameters": {
-        "operation": "executeQuery",
-        "query": "SELECT district, count(*) AS grievances, avg(extract(day FROM resolved_at - created_at)) AS avg_days FROM cases WHERE created_at >= date_trunc('quarter', now()) - interval '3 months' GROUP BY district ORDER BY grievances DESC LIMIT 20",
+        "resource": "database",
+        "operation": "execute",
+        "query": "SELECT JSON_ARRAYAGG(JSON_OBJECT('district' VALUE district_code, 'grievances' VALUE n, 'avg_days' VALUE avg_days) ORDER BY n DESC RETURNING CLOB) AS \"districts\" FROM (SELECT district_code, COUNT(*) n, ROUND(AVG(resolved_at - created_at), 1) avg_days FROM GRM_RO.V_CASES WHERE created_at >= ADD_MONTHS(TRUNC(SYSDATE, 'Q'), -3) AND created_at < TRUNC(SYSDATE, 'Q') GROUP BY district_code ORDER BY n DESC FETCH FIRST 20 ROWS ONLY)",
         "options": {}
       },
       "id": "22059f43-e29f-53d5-b725-22af664dce88",
       "name": "District breakdown",
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.6,
+      "type": "n8n-nodes-base.oracleDatabase",
+      "typeVersion": 1,
       "position": [
         230,
         160
@@ -178,7 +181,7 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.4,
       "position": [
-        1150,
+        1260,
         0
       ],
       "webhookId": "273268cf-9977-5567-9168-091557bdd2c1"
@@ -212,53 +215,72 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        1380,
+        1490,
         0
       ]
     },
     {
       "parameters": {
-        "name": "=GRM-results-{{ $now.toFormat('yyyy-QQ') }}",
-        "driveId": {
-          "__rl": true,
-          "mode": "list",
-          "value": "My Drive"
-        },
-        "folderId": {
-          "__rl": true,
-          "mode": "id",
-          "value": "={{ $env.REPORTS_FOLDER_ID || 'root' }}"
-        },
-        "options": {}
+        "resource": "database",
+        "operation": "execute",
+        "query": "BEGIN GRM_ME.PKG_RESULTS.STORE_REPORT(p_quarter => :quarter, p_indicators => :indicators, p_narrative => :narrative, p_approved_by_role => 'ME_LEAD', p_report_id => :report_id); END;",
+        "options": {
+          "params": {
+            "values": [
+              {
+                "name": "quarter",
+                "bindDirection": "in",
+                "datatype": "string",
+                "valueString": "={{ $now.minus({ months: 1 }).toFormat('yyyy-\\'Q\\'q') }}"
+              },
+              {
+                "name": "indicators",
+                "bindDirection": "in",
+                "datatype": "string",
+                "valueString": "={{ JSON.stringify($('Bundle').item.json.data) }}"
+              },
+              {
+                "name": "narrative",
+                "bindDirection": "in",
+                "datatype": "string",
+                "valueString": "={{ $('Draft results narrative').item.json.text }}"
+              },
+              {
+                "name": "report_id",
+                "bindDirection": "in",
+                "datatype": "string",
+                "valueString": "={{ $execution.id }}"
+              }
+            ]
+          }
+        }
       },
-      "id": "33925a33-9171-50f4-80fc-ea15466d0575",
-      "name": "Drive: file report",
-      "type": "n8n-nodes-base.googleDrive",
-      "typeVersion": 3,
+      "id": "b3386ff2-6d88-5d07-a578-abe479745580",
+      "name": "Oracle: store approved report",
+      "type": "n8n-nodes-base.oracleDatabase",
+      "typeVersion": 1,
       "position": [
-        1610,
+        1720,
         -100
       ]
     },
     {
       "parameters": {
-        "sendTo": "={{ $env.PROGRAMME_DIRECTOR_EMAIL }}",
-        "subject": "=Quarterly results report (approved by M&E)",
-        "emailType": "text",
-        "message": "=The approved quarterly results report is filed: {{ $json.webViewLink }}. Forward to the financing partner after your review.",
-        "options": {
-          "appendAttribution": false
-        }
+        "fromEmail": "={{ $env.GRM_MAIL_FROM }}",
+        "toEmail": "={{ $env.PROGRAMME_DIRECTOR_EMAIL }}",
+        "subject": "=Quarterly results report approved by M&E ({{ $now.minus({ months: 1 }).toFormat('yyyy') }})",
+        "emailFormat": "text",
+        "text": "=The approved quarterly results report is stored in the M&E reporting schema (report id {{ $execution.id }}). Open it from the internal reporting portal and forward to the financing partner after your review.",
+        "options": {}
       },
       "id": "e0ba3659-ad41-58d5-b8f7-a39151e70bb5",
       "name": "Email: programme director",
-      "type": "n8n-nodes-base.gmail",
-      "typeVersion": 2.2,
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
       "position": [
-        1840,
+        1950,
         -100
-      ],
-      "webhookId": "e8374670-cf7b-5c68-9469-9452aa1c46d5"
+      ]
     },
     {
       "parameters": {
@@ -276,25 +298,47 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.4,
       "position": [
-        1610,
+        1720,
         120
       ],
       "webhookId": "d1d25851-9ef7-5f96-95c5-622a2e3abae7"
     },
     {
       "parameters": {
-        "operation": "executeQuery",
-        "query": "INSERT INTO audit_log (case_ref, stage, actor, detail, created_at) VALUES ($1, $2, $3, $4::jsonb, now())",
+        "resource": "database",
+        "operation": "execute",
+        "query": "INSERT INTO GRM_AUDIT.AUDIT_LOG (case_ref, stage, actor, detail, created_at) VALUES (:case_ref, :stage, 'automation', :detail, SYSTIMESTAMP)",
         "options": {
-          "queryReplacement": "={{ [$json.case_ref || $json.incident_id || $json.message_hash, 'donor_report', 'automation', JSON.stringify($json.audit || {})] }}"
+          "params": {
+            "values": [
+              {
+                "name": "case_ref",
+                "bindDirection": "in",
+                "datatype": "string",
+                "valueString": "={{ String($json.case_ref || $json.incident_id || $json.order_id || $json.message_hash || $execution.id) }}"
+              },
+              {
+                "name": "stage",
+                "bindDirection": "in",
+                "datatype": "string",
+                "valueString": "donor_report"
+              },
+              {
+                "name": "detail",
+                "bindDirection": "in",
+                "datatype": "string",
+                "valueString": "={{ JSON.stringify($json.audit || {}) }}"
+              }
+            ]
+          }
         }
       },
       "id": "bc86e6b6-e4a6-58bb-95ba-1b1ac1641e49",
       "name": "Audit: donor report",
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.6,
+      "type": "n8n-nodes-base.oracleDatabase",
+      "typeVersion": 1,
       "position": [
-        2060,
+        2170,
         0
       ]
     }
@@ -413,7 +457,7 @@
       "main": [
         [
           {
-            "node": "Drive: file report",
+            "node": "Oracle: store approved report",
             "type": "main",
             "index": 0
           }
@@ -427,7 +471,7 @@
         ]
       ]
     },
-    "Drive: file report": {
+    "Oracle: store approved report": {
       "main": [
         [
           {
@@ -439,6 +483,17 @@
       ]
     },
     "Email: programme director": {
+      "main": [
+        [
+          {
+            "node": "Audit: donor report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack: report returned": {
       "main": [
         [
           {

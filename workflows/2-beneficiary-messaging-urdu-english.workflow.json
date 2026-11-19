@@ -194,16 +194,38 @@
     },
     {
       "parameters": {
-        "operation": "executeQuery",
-        "query": "INSERT INTO audit_log (case_ref, stage, actor, detail, created_at) VALUES ($1, $2, $3, $4::jsonb, now())",
+        "resource": "database",
+        "operation": "execute",
+        "query": "INSERT INTO GRM_AUDIT.AUDIT_LOG (case_ref, stage, actor, detail, created_at) VALUES (:case_ref, :stage, 'automation', :detail, SYSTIMESTAMP)",
         "options": {
-          "queryReplacement": "={{ [$json.case_ref || $json.incident_id || $json.message_hash, 'beneficiary_message', 'automation', JSON.stringify($json.audit || {})] }}"
+          "params": {
+            "values": [
+              {
+                "name": "case_ref",
+                "bindDirection": "in",
+                "datatype": "string",
+                "valueString": "={{ String($json.case_ref || $json.incident_id || $json.order_id || $json.message_hash || $execution.id) }}"
+              },
+              {
+                "name": "stage",
+                "bindDirection": "in",
+                "datatype": "string",
+                "valueString": "beneficiary_message"
+              },
+              {
+                "name": "detail",
+                "bindDirection": "in",
+                "datatype": "string",
+                "valueString": "={{ JSON.stringify($json.audit || {}) }}"
+              }
+            ]
+          }
         }
       },
       "id": "74dd466e-0ca8-59e1-8f22-239194158d0c",
       "name": "Audit: message",
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.6,
+      "type": "n8n-nodes-base.oracleDatabase",
+      "typeVersion": 1,
       "position": [
         1380,
         0
@@ -281,6 +303,17 @@
       ]
     },
     "SMS / WhatsApp: send": {
+      "main": [
+        [
+          {
+            "node": "Audit: message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack: desk calls beneficiary": {
       "main": [
         [
           {

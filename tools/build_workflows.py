@@ -9,12 +9,16 @@ from pathlib import Path
 
 from n8nkit import MODEL_FAST, Flow, redact_js, write
 
+Flow.DB, Flow.AUDIT_TABLE = "oracle", "GRM_AUDIT.AUDIT_LOG"   # on-prem Oracle Database on Exadata
+
 ROOT = Path(__file__).resolve().parent.parent
 TAG = "Social Protection GRM Autopilot"
 ID = {"intake": "SPGIntakeTriage01", "reply": "SPGBeneficiaryMsg", "recon": "SPGPaymentRecon01", "dli": "SPGDonorReporting",
       "err": "SPGErrorHandler01"}
-REG = "={{ $env.REGISTRY_API_URL || 'https://registry.example.gov/api' }}"      # beneficiary registry (NSER-style)
-PAY = "={{ $env.PAYMENTS_API_URL || 'https://payments.example.gov/api' }}"      # payment ledger / disbursement
+# Registry and payment ledger live in on-prem Oracle on Exadata: reads from GRM_RO views on the Active Data Guard
+# standby, writes only through PL/SQL packages on the primary (n8n's DB user has EXECUTE, no table grants).
+TOKEN = [("token", "={{ $('Tokenise + redact').item.json.beneficiary_token }}")]
+J = "const J = v => typeof v === 'string' ? JSON.parse(v) : (v || []);\n"
 CMS = "={{ $env.CASE_API_URL || 'https://grm.example.gov/api' }}"               # grievance case management
 BIO = "={{ $env.BIOMETRIC_API_URL || 'https://idverify.example.gov/api' }}"     # identity verification status
 SMS = "={{ $env.SMS_GW_URL || 'https://sms.example.gov/api' }}"
@@ -71,16 +75,17 @@ def intake():
 
     # A payment not received
     f.note("Lane A", "### A. Payment not received\nLedger lookup by token. Failed or returned payments are re-issued only after maker (district officer) and checker (payments supervisor) approve.", (X, -900), 520, 140, 4)
-    f.http("Registry: beneficiary status", (X, -720), "GET", REG + "/beneficiaries/{{ " + CASE + ".beneficiary_token }}")
-    f.http("Ledger: last 3 payments", (X + 230, -720), "GET", PAY + "/payments", query={"beneficiary": "={{ " + CASE + ".beneficiary_token }}", "limit": "3"})
-    f.code("Payment status (rules)", (X + 460, -720), """const p = ($json.payments || [])[0] || {}; const ben = $('Registry: beneficiary status').item.json;
+    f.ora("Registry: beneficiary status", (X, -720), "SELECT CASE WHEN active_flag = 'Y' THEN 1 ELSE 0 END AS \"active\", district_code AS \"district\" FROM GRM_RO.V_BENEFICIARY_STATUS WHERE beneficiary_token = :token", TOKEN)
+    f.ora("Ledger: last 3 payments", (X + 230, -720), "SELECT JSON_ARRAYAGG(JSON_OBJECT('id' VALUE payment_id, 'status' VALUE LOWER(status), 'amount' VALUE amount, 'cycle' VALUE cycle_id, 'paid_at' VALUE paid_at, 'channel' VALUE channel, 'failure_reason' VALUE failure_reason) ORDER BY cycle_end DESC RETURNING CLOB) AS \"payments\" FROM (SELECT * FROM GRM_RO.V_PAYMENT_HISTORY WHERE beneficiary_token = :token ORDER BY cycle_end DESC FETCH FIRST 3 ROWS ONLY)", TOKEN)
+    f.code("Payment status (rules)", (X + 460, -720), J + """const p = J($json.payments)[0] || {}; const ben = $('Registry: beneficiary status').item.json;
 const status = !ben.active ? 'not_active' : !p.id ? 'no_record' : p.status;   // paid | pending | failed | returned
 return [{ json: { case_ref: $('Tokenise + redact').item.json.case_ref, status, amount: p.amount, cycle: p.cycle, paid_at: p.paid_at, channel: p.channel, reason: p.failure_reason || null,
   audit: { status } } }];""")
     f.if_("Failed or returned?", (X + 690, -720), "={{ ['failed','returned'].includes($json.status) }}")
     mi, ci = f.maker_checker("Re-issue payment", (X + 920, -860), "#grm-district-officers", "#grm-payments",
                              "=*Re-issue request* {{ $json.case_ref }}: cycle {{ $json.cycle }}, PKR {{ $json.amount }}, reason {{ $json.reason }}. Beneficiary token {{ $('Tokenise + redact').item.json.beneficiary_token.slice(0,8) }}…")
-    f.http("Payments: queue re-issue", (X + 1840, -960), "POST", PAY + "/reissues", body="={{ JSON.stringify({ case_ref: $('Payment status (rules)').item.json.case_ref, cycle: $('Payment status (rules)').item.json.cycle, approvals: ['district-officer','payments-supervisor'] }) }}")
+    f.ora("Payments: queue re-issue", (X + 1840, -960), "BEGIN GRM_PAY.PKG_REISSUE.QUEUE_REISSUE(p_case_ref => :case_ref, p_cycle => :cycle, p_maker_role => 'DISTRICT_OFFICER', p_checker_role => 'PAYMENTS_SUPERVISOR'); END;",
+          [("case_ref", "={{ $('Payment status (rules)').item.json.case_ref }}"), ("cycle", "={{ String($('Payment status (rules)').item.json.cycle) }}")])
     f.set("Reply: re-issue queued", (X + 2070, -960), {"template": "reissue_queued", "case_ref": "={{ $('Payment status (rules)').item.json.case_ref }}"}, keep=False)
     f.set("Reply: officer will call", (X + 2070, -780), {"template": "officer_followup", "case_ref": "={{ $('Payment status (rules)').item.json.case_ref }}"})
     f.set("Reply: payment status", (X + 920, -580), {"template": "={{ 'status_' + $json.status }}", "case_ref": "={{ $json.case_ref }}", "amount": "={{ $json.amount }}", "paid_at": "={{ $json.paid_at }}"})
@@ -105,12 +110,13 @@ return [{ json: { case_ref: $('Tokenise + redact').item.json.case_ref, status, a
 
     # D eligibility dispute
     f.note("Lane D", "### D. Eligibility dispute\nAI only summarises. An eligibility officer decides whether to schedule a re-survey; nobody is removed or added automatically.", (X, 380), 540, 120, 6)
-    f.http("Registry: survey + score band", (X, 520), "GET", REG + "/beneficiaries/{{ " + CASE + ".beneficiary_token }}/assessment")
+    f.ora("Registry: survey + score band", (X, 520), "SELECT TO_CHAR(survey_date, 'YYYY-MM-DD') AS \"survey_date\", score_band AS \"score_band\", threshold_band AS \"threshold_band\" FROM GRM_RO.V_HOUSEHOLD_ASSESSMENT WHERE beneficiary_token = :token", TOKEN)
     f.llm("Summarise for officer", (X + 230, 520), "=Summarise this eligibility grievance for an eligibility officer in 5 bullet points: what the person says, survey date, score band versus threshold, household changes mentioned, and what evidence a re-survey would need. Do not recommend a decision.\nGrievance: {{ $('Translate + summarise (Claude Haiku)').item.json.output.english }}\nRecord: {{ JSON.stringify({ survey_date: $json.survey_date, band: $json.score_band, threshold_band: $json.threshold_band }) }}")
     f.claude("Claude Opus (eligibility)", (X + 230, 740))
     f.sub("Claude Opus (eligibility)", "Summarise for officer", "ai_languageModel")
     ga2, gi2 = f.gate("Gate: eligibility officer decides re-survey", (X + 460, 520), "#grm-eligibility", "=*Eligibility review* {{ " + CASE + ".case_ref }}\n{{ $json.text }}\nApprove = schedule household re-survey. Reject = explain the current decision (no change).", hours=72)
-    f.http("Registry: schedule re-survey", (X + 920, 460), "POST", REG + "/resurveys", body="={{ JSON.stringify({ case_ref: $('Tokenise + redact').item.json.case_ref, district: $('Tokenise + redact').item.json.district }) }}")
+    f.ora("Registry: schedule re-survey", (X + 920, 460), "BEGIN REGISTRY.PKG_RESURVEY.SCHEDULE(p_case_ref => :case_ref, p_district => :district); END;",
+          [("case_ref", "={{ $('Tokenise + redact').item.json.case_ref }}"), ("district", "={{ $('Tokenise + redact').item.json.district }}")])
     f.set("Reply: re-survey scheduled", (X + 1150, 460), {"template": "resurvey_scheduled", "case_ref": "={{ $('Tokenise + redact').item.json.case_ref }}"})
     f.set("Reply: decision explained by officer", (X + 1150, 620), {"template": "officer_followup", "case_ref": "={{ $('Tokenise + redact').item.json.case_ref }}"})
 
@@ -122,7 +128,8 @@ return [{ json: { case_ref: $('Tokenise + redact').item.json.case_ref, status, a
     f.sub("Claude Opus (data change)", "Extract requested change", "ai_languageModel")
     mi2, ci2 = f.maker_checker("Record change", (X + 230, 1020), "#grm-district-officers", "#grm-registry-supervisors",
                                "=*Record change* {{ " + CASE + ".case_ref }}: {{ $json.output.field }} (reason: {{ $json.output.reason }}). Verify with the beneficiary in person or by call-back before approving.", hours=72)
-    f.http("Registry: apply change", (X + 1150, 920), "PATCH", REG + "/beneficiaries/{{ $('Tokenise + redact').item.json.beneficiary_token }}", body="={{ JSON.stringify({ change: $('Extract requested change').item.json.output, case_ref: $('Tokenise + redact').item.json.case_ref, approvals: 2 }) }}")
+    f.ora("Registry: apply change", (X + 1150, 920), "BEGIN REGISTRY.PKG_HOUSEHOLD.APPLY_CHANGE(p_token => :token, p_change => :change, p_case_ref => :case_ref, p_approvals => 2); END;",
+          TOKEN + [("change", "={{ JSON.stringify($('Extract requested change').item.json.output) }}"), ("case_ref", "={{ $('Tokenise + redact').item.json.case_ref }}")])
     f.set("Reply: record updated", (X + 1380, 920), {"template": "record_updated", "case_ref": "={{ $('Tokenise + redact').item.json.case_ref }}"})
 
     # F staff complaint, G other
@@ -182,6 +189,9 @@ return [{ json: { case_ref: $('Tokenise + redact').item.json.case_ref, status, a
               "Reply: re-survey scheduled", "Reply: decision explained by officer", "Reply: record updated", "Reply: complaint received", "Reply: information"]:
         f.link(n, "Collect replies")
     f.chain("Collect replies", "Run: send beneficiary message", "Audit: grievance routed")
+    f.link("Slack: manual intake", "Audit: grievance routed")
+    f.link("Slack: quarantined", "Audit: grievance routed")
+    f.link("Slack: #grm-urgent (welfare)", "Audit: grievance routed")
     return f
 
 
@@ -217,6 +227,7 @@ return [{ json: { ...j, text_ur: fill(t.ur), text_en: fill(t.en), audit: { templ
     f.link(gi, "SMS / WhatsApp: send", 0)
     f.link(gi, "Slack: desk calls beneficiary", 1)
     f.link("SMS / WhatsApp: send", "Audit: message")
+    f.link("Slack: desk calls beneficiary", "Audit: message")
     return f
 
 
@@ -225,40 +236,40 @@ def recon():
     f = F("recon", "3 Monthly Payment Reconciliation")
     f.note("About", "## Payment reconciliation\nAfter each payment cycle: disbursement instructions are matched to bank and branchless-banking settlements by transaction id and amount. Code finds the exceptions; Claude groups them into explainable patterns; the finance controller signs off the report before it is filed.", (-200, -460), 760, 170)
     f.schedule("Cycle close (monthly, 2nd 02:00)", (0, 0), "0 2 2 * *")
-    f.http("Payments: disbursement file", (230, -120), "GET", PAY + "/cycles/latest/instructions")
-    f.http("Partner banks: settlements", (230, 120), "GET", PAY + "/cycles/latest/settlements")
-    f.merge("Both datasets", (460, 0))
-    f.code("Reconcile (exact match)", (690, 0), """const ins = $('Payments: disbursement file').item.json.items || [], set = $('Partner banks: settlements').item.json.items || [];
-const byTx = new Map(set.map(s => [s.txn_id, s])); const ex = []; let matched = 0, amt = 0;
-for (const i of ins) { const s = byTx.get(i.txn_id);
-  if (!s) ex.push({ type: 'not_settled', txn_id: i.txn_id, partner: i.partner, district: i.district, amount: i.amount });
-  else if (Math.abs(s.amount - i.amount) > 0) ex.push({ type: 'amount_mismatch', txn_id: i.txn_id, partner: i.partner, district: i.district, expected: i.amount, settled: s.amount });
-  else { matched++; amt += i.amount; } byTx.delete(i.txn_id); }
-for (const s of byTx.values()) ex.push({ type: 'unexpected_settlement', txn_id: s.txn_id, partner: s.partner, amount: s.amount });
-return [{ json: { cycle: $('Payments: disbursement file').item.json.cycle, instructions: ins.length, matched, matched_amount: amt, exceptions: ex, exception_count: ex.length,
-  match_rate: ins.length ? +(100 * matched / ins.length).toFixed(2) : 0 } }];""")
+    f.ora("Exadata: reconcile cycle (SQL)", (300, 0), """WITH cyc AS (SELECT MAX(cycle_id) id FROM GRM_RO.V_PAYMENT_CYCLES WHERE status = 'CLOSED'),
+ins AS (SELECT i.* FROM GRM_RO.V_DISBURSEMENT_INSTRUCTIONS i JOIN cyc ON i.cycle_id = cyc.id),
+sett AS (SELECT s.* FROM GRM_RO.V_BANK_SETTLEMENTS s JOIN cyc ON s.cycle_id = cyc.id),
+j AS (SELECT NVL(i.txn_id, s.txn_id) txn_id, NVL(i.partner, s.partner) partner, i.district_code district, i.amount expected, s.amount settled,
+        CASE WHEN s.txn_id IS NULL THEN 'not_settled' WHEN i.txn_id IS NULL THEN 'unexpected_settlement' WHEN i.amount <> s.amount THEN 'amount_mismatch' END ex_type
+      FROM ins i FULL OUTER JOIN sett s ON s.txn_id = i.txn_id)
+SELECT (SELECT id FROM cyc) AS "cycle", COUNT(expected) AS "instructions", COUNT(CASE WHEN ex_type IS NULL THEN 1 END) AS "matched",
+  SUM(CASE WHEN ex_type IS NULL THEN expected END) AS "matched_amount", COUNT(ex_type) AS "exception_count",
+  (SELECT JSON_ARRAYAGG(JSON_OBJECT('type' VALUE ex_type, 'txn_id' VALUE txn_id, 'partner' VALUE partner, 'district' VALUE district, 'expected' VALUE expected, 'settled' VALUE settled) RETURNING CLOB)
+     FROM (SELECT * FROM j WHERE ex_type IS NOT NULL FETCH FIRST 400 ROWS ONLY)) AS "exceptions"
+FROM j""")
+    f.code("Reconcile (exact match)", (560, 0), J + """const r = $json; const ex = J(r.exceptions);
+return [{ json: { cycle: r.cycle, instructions: r.instructions, matched: r.matched, matched_amount: r.matched_amount, exceptions: ex, exception_count: r.exception_count,
+  match_rate: r.instructions ? +(100 * r.matched / r.instructions).toFixed(2) : 0, audit: { cycle: r.cycle, exceptions: r.exception_count } } }];""")
     f.if_("Exceptions?", (920, 0), "={{ $json.exception_count > 0 }}")
     f.llm("Explain exception patterns", (1150, -120), "=Group these payment reconciliation exceptions into patterns (by partner, district, type), estimate the amount in each, and list likely operational causes to check. Facts only from the data; do not accuse anyone.\n{{ JSON.stringify($json.exceptions.slice(0, 400)) }}")
     f.claude("Claude Opus (recon)", (1150, 100))
     f.sub("Claude Opus (recon)", "Explain exception patterns", "ai_languageModel")
     ga, gi = f.gate("Gate: finance controller signs off", (1380, -120), "#grm-finance", "=*Cycle {{ $('Reconcile (exact match)').item.json.cycle }} reconciliation*: match rate {{ $('Reconcile (exact match)').item.json.match_rate }}%, {{ $('Reconcile (exact match)').item.json.exception_count }} exceptions.\n{{ $json.text }}", hours=48)
-    f.node("Sheets: reconciliation report", "n8n-nodes-base.googleSheets", 4.7, (1840, -200), {"operation": "append", "documentId": {"__rl": True, "mode": "id", "value": "={{ $env.RECON_SHEET_ID }}"},
-                                                                                             "sheetName": {"__rl": True, "mode": "name", "value": "Cycles"}, "columns": {"mappingMode": "autoMapInputData", "value": {}}, "options": {}})
+    f.ora("Oracle: file reconciliation report", (1840, -200), "BEGIN GRM_PAY.PKG_RECON.FILE_REPORT(p_cycle => :cycle, p_match_rate => :match_rate, p_exceptions => :exceptions, p_narrative => :narrative); END;",
+          [("cycle", "={{ String($('Reconcile (exact match)').item.json.cycle) }}"), ("match_rate", "={{ $('Reconcile (exact match)').item.json.match_rate }}", "number"),
+           ("exceptions", "={{ JSON.stringify($('Reconcile (exact match)').item.json.exceptions) }}"), ("narrative", "={{ $('Explain exception patterns').item.json.text }}")])
     f.slack("Slack: recon returned", (1840, -20), "#grm-finance", "=:pencil2: Reconciliation report returned for review.")
     f.slack("Slack: clean cycle", (1150, 260), "#grm-finance", "=:white_check_mark: Cycle {{ $json.cycle }} fully reconciled ({{ $json.matched }} payments).")
     f.audit("Audit: reconciliation", (2060, 0), "reconciliation")
-    f.link("Cycle close (monthly, 2nd 02:00)", "Payments: disbursement file")
-    f.link("Cycle close (monthly, 2nd 02:00)", "Partner banks: settlements")
-    f.link("Payments: disbursement file", "Both datasets", 0, "main", 0)
-    f.link("Partner banks: settlements", "Both datasets", 0, "main", 1)
-    f.chain("Both datasets", "Reconcile (exact match)", "Exceptions?")
+    f.chain("Cycle close (monthly, 2nd 02:00)", "Exadata: reconcile cycle (SQL)", "Reconcile (exact match)", "Exceptions?")
     f.link("Exceptions?", "Explain exception patterns", 0)
     f.link("Exceptions?", "Slack: clean cycle", 1)
     f.link("Explain exception patterns", ga)
-    f.link(gi, "Sheets: reconciliation report", 0)
+    f.link(gi, "Oracle: file reconciliation report", 0)
     f.link(gi, "Slack: recon returned", 1)
-    f.link("Sheets: reconciliation report", "Audit: reconciliation")
+    f.link("Oracle: file reconciliation report", "Audit: reconciliation")
     f.link("Slack: clean cycle", "Audit: reconciliation")
+    f.link("Slack: recon returned", "Audit: reconciliation")
     return f
 
 
@@ -267,27 +278,31 @@ def dli():
     f = F("dli", "4 Donor Results Reporting (DLIs)")
     f.note("About", "## Donor results reporting\nQuarterly results for the financing partner (for example World Bank disbursement-linked indicators): grievances resolved within the service standard, payment success rate, share of women beneficiaries paid, digital payment share. Numbers come from SQL; Claude drafts the narrative; the M&E lead approves before anything is sent.", (-200, -460), 780, 180)
     f.schedule("Quarter end (+5 days)", (0, 0), "0 6 5 1,4,7,10 *")
-    f.pg("GRM indicators", (230, -160), "SELECT count(*) FILTER (WHERE resolved_at - created_at <= interval '15 days') * 100.0 / NULLIF(count(*),0) AS pct_resolved_15d, count(*) AS grievances, count(*) FILTER (WHERE category = 'unauthorised_deduction') AS fraud_reports FROM cases WHERE created_at >= date_trunc('quarter', now()) - interval '3 months' AND created_at < date_trunc('quarter', now())")
-    f.pg("Payment indicators", (230, 0), "SELECT sum(paid)*100.0/NULLIF(sum(due),0) AS payment_success_pct, sum(paid) FILTER (WHERE gender='F')*100.0/NULLIF(sum(paid),0) AS pct_paid_to_women, sum(paid) FILTER (WHERE channel <> 'cash')*100.0/NULLIF(sum(paid),0) AS digital_share_pct FROM payment_cycle_summary WHERE cycle_end >= date_trunc('quarter', now()) - interval '3 months' AND cycle_end < date_trunc('quarter', now())")
-    f.pg("District breakdown", (230, 160), "SELECT district, count(*) AS grievances, avg(extract(day FROM resolved_at - created_at)) AS avg_days FROM cases WHERE created_at >= date_trunc('quarter', now()) - interval '3 months' GROUP BY district ORDER BY grievances DESC LIMIT 20")
+    f.ora("GRM indicators", (230, -160), "SELECT ROUND(100 * COUNT(CASE WHEN resolved_at - created_at <= 15 THEN 1 END) / NULLIF(COUNT(*), 0), 1) AS \"pct_resolved_15d\", COUNT(*) AS \"grievances\", COUNT(CASE WHEN category = 'unauthorised_deduction' THEN 1 END) AS \"fraud_reports\" FROM GRM_RO.V_CASES WHERE created_at >= ADD_MONTHS(TRUNC(SYSDATE, 'Q'), -3) AND created_at < TRUNC(SYSDATE, 'Q')")
+    f.ora("Payment indicators", (230, 0), "SELECT ROUND(100 * SUM(paid) / NULLIF(SUM(due), 0), 2) AS \"payment_success_pct\", ROUND(100 * SUM(CASE WHEN gender = 'F' THEN paid END) / NULLIF(SUM(paid), 0), 1) AS \"pct_paid_to_women\", ROUND(100 * SUM(CASE WHEN channel <> 'cash' THEN paid END) / NULLIF(SUM(paid), 0), 1) AS \"digital_share_pct\" FROM GRM_RO.V_PAYMENT_CYCLE_SUMMARY WHERE cycle_end >= ADD_MONTHS(TRUNC(SYSDATE, 'Q'), -3) AND cycle_end < TRUNC(SYSDATE, 'Q')")
+    f.ora("District breakdown", (230, 160), "SELECT JSON_ARRAYAGG(JSON_OBJECT('district' VALUE district_code, 'grievances' VALUE n, 'avg_days' VALUE avg_days) ORDER BY n DESC RETURNING CLOB) AS \"districts\" FROM (SELECT district_code, COUNT(*) n, ROUND(AVG(resolved_at - created_at), 1) avg_days FROM GRM_RO.V_CASES WHERE created_at >= ADD_MONTHS(TRUNC(SYSDATE, 'Q'), -3) AND created_at < TRUNC(SYSDATE, 'Q') GROUP BY district_code ORDER BY n DESC FETCH FIRST 20 ROWS ONLY)")
     f.merge("Combine", (460, 0), 3)
     f.node("Bundle", "n8n-nodes-base.aggregate", 1, (690, 0), {"aggregate": "aggregateAllItemData", "destinationFieldName": "data", "options": {}})
     f.llm("Draft results narrative", (920, 0), "=Draft the quarterly results section for a social protection programme's report to its financing partner: indicator table, progress against targets (targets: grievances resolved within 15 days ≥ 85%, payment success ≥ 98%), equity (women paid), and district outliers with actions. Use only these numbers; mark any missing value as 'not available'.\n{{ JSON.stringify($json.data) }}")
     f.claude("Claude Opus (reporting)", (920, 220))
     f.sub("Claude Opus (reporting)", "Draft results narrative", "ai_languageModel")
     ga, gi = f.gate("Gate: M&E lead approves report", (1150, 0), "#grm-me", "=*Quarterly results draft* ready for review (numbers from SQL, narrative by Claude).", hours=72)
-    f.node("Drive: file report", "n8n-nodes-base.googleDrive", 3, (1610, -100), {"name": "=GRM-results-{{ $now.toFormat('yyyy-QQ') }}", "driveId": {"__rl": True, "mode": "list", "value": "My Drive"},
-                                                                               "folderId": {"__rl": True, "mode": "id", "value": "={{ $env.REPORTS_FOLDER_ID || 'root' }}"}, "options": {}})
-    f.gmail_send("Email: programme director", (1840, -100), "={{ $env.PROGRAMME_DIRECTOR_EMAIL }}", "=Quarterly results report (approved by M&E)", "=The approved quarterly results report is filed: {{ $json.webViewLink }}. Forward to the financing partner after your review.")
+    f.ora("Oracle: store approved report", (1610, -100), "BEGIN GRM_ME.PKG_RESULTS.STORE_REPORT(p_quarter => :quarter, p_indicators => :indicators, p_narrative => :narrative, p_approved_by_role => 'ME_LEAD', p_report_id => :report_id); END;",
+          [("quarter", "={{ $now.minus({ months: 1 }).toFormat('yyyy-\\'Q\\'q') }}"), ("indicators", "={{ JSON.stringify($('Bundle').item.json.data) }}"),
+           ("narrative", "={{ $('Draft results narrative').item.json.text }}"), ("report_id", "={{ $execution.id }}")])
+    f.node("Email: programme director", "n8n-nodes-base.emailSend", 2.1, (1840, -100), {"fromEmail": "={{ $env.GRM_MAIL_FROM }}", "toEmail": "={{ $env.PROGRAMME_DIRECTOR_EMAIL }}",
+           "subject": "=Quarterly results report approved by M&E ({{ $now.minus({ months: 1 }).toFormat('yyyy') }})", "emailFormat": "text",
+           "text": "=The approved quarterly results report is stored in the M&E reporting schema (report id {{ $execution.id }}). Open it from the internal reporting portal and forward to the financing partner after your review.", "options": {}})
     f.slack("Slack: report returned", (1610, 120), "#grm-me", "=:pencil2: Results draft returned for edits.")
     f.audit("Audit: donor report", (2060, 0), "donor_report")
     for i, n in enumerate(["GRM indicators", "Payment indicators", "District breakdown"]):
         f.link("Quarter end (+5 days)", n)
         f.link(n, "Combine", 0, "main", i)
     f.chain("Combine", "Bundle", "Draft results narrative", ga)
-    f.link(gi, "Drive: file report", 0)
+    f.link(gi, "Oracle: store approved report", 0)
     f.link(gi, "Slack: report returned", 1)
-    f.chain("Drive: file report", "Email: programme director", "Audit: donor report")
+    f.chain("Oracle: store approved report", "Email: programme director", "Audit: donor report")
+    f.link("Slack: report returned", "Audit: donor report")
     return f
 
 

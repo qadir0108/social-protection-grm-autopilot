@@ -26,6 +26,9 @@ def uid(*parts):
 
 
 class Flow:
+    DB = "postgres"                      # "postgres" | "oracle" | "mssql": where audit rows go
+    AUDIT_TABLE = "audit_log"            # e.g. GRM_AUDIT.AUDIT_LOG on Oracle, audit.audit_log on Azure SQL
+
     def __init__(self, wf_id: str, name: str, tag: str, error_wf: str | None = None):
         self.id, self.name, self.tag, self.error_wf = wf_id, name, tag, error_wf
         self.nodes: list[dict] = []
@@ -58,7 +61,29 @@ class Flow:
             p["color"] = color
         self.node(name, B + "stickyNote", 1, pos, p)
 
+    def spread(self):
+        """Push nodes right when a wide AI node (agent, LLM chain, classifier...) would overlap its neighbour."""
+        wide = ("agent", "chainLlm", "textClassifier", "informationExtractor", "sentimentAnalysis")
+        main = [n for n in self.nodes if not n["type"].endswith("stickyNote")]
+        for _ in range(20):
+            moved = False
+            for w in main:
+                if w["type"].split(".")[-1] not in wide:
+                    continue
+                wx, wy = w["position"]
+                hit = [n for n in main if n is not w and wx < n["position"][0] < wx + 340 and abs(n["position"][1] - wy) < 90]
+                if hit:
+                    x0 = min(n["position"][0] for n in hit)
+                    d = wx + 340 - x0
+                    for n in self.nodes:
+                        if n["position"][0] >= x0:
+                            n["position"][0] += d
+                    moved = True
+            if not moved:
+                break
+
     def export(self) -> dict:
+        self.spread()
         settings = {"executionOrder": "v1"}
         if self.error_wf:
             settings["errorWorkflow"] = self.error_wf
@@ -118,7 +143,31 @@ class Flow:
             p["options"]["queryReplacement"] = params_expr
         return self.node(name, B + "postgres", 2.6, pos, p)
 
+    def ora(self, name, pos, query, binds=(), transaction=False):
+        """Oracle Database node (on-prem / Exadata). Values always go in as bind variables, never string-built SQL.
+        binds: [(name, expression, datatype)] with datatype string|number|date|json."""
+        vals = []
+        for b in binds:
+            bn, expr, dt = (b + ("string",))[:3]
+            key = {"number": "valueNumber", "date": "valueDate", "json": "valueJson"}.get(dt, "valueString")
+            vals.append({"name": bn, "bindDirection": "in", "datatype": dt, key: expr})
+        opts = {"params": {"values": vals}} if vals else {}
+        if transaction:
+            opts["queryBatching"] = "transaction"
+        return self.node(name, B + "oracleDatabase", 1, pos, {"resource": "database", "operation": "execute", "query": query, "options": opts})
+
+    def mssql(self, name, pos, query):
+        """Microsoft SQL node for Azure SQL. The node has no bind variables, so expressions must go through sq()."""
+        return self.node(name, B + "microsoftSql", 1.1, pos, {"operation": "executeQuery", "query": query})
+
     def audit(self, name, pos, stage):
+        ref = "$json.case_ref || $json.incident_id || $json.order_id || $json.message_hash || $execution.id"
+        if Flow.DB == "oracle":
+            return self.ora(name, pos, f"INSERT INTO {Flow.AUDIT_TABLE} (case_ref, stage, actor, detail, created_at) VALUES (:case_ref, :stage, 'automation', :detail, SYSTIMESTAMP)",
+                            [("case_ref", "={{ String(" + ref + ") }}"), ("stage", stage), ("detail", "={{ JSON.stringify($json.audit || {}) }}")])
+        if Flow.DB == "mssql":
+            return self.mssql(name, pos, f"=INSERT INTO {Flow.AUDIT_TABLE} (case_ref, stage, actor, detail, created_at) VALUES "
+                              "(N'{{ " + sq("String(" + ref + ")") + " }}', N'" + stage + "', N'automation', N'{{ " + sq("JSON.stringify($json.audit || {})") + " }}', SYSUTCDATETIME())")
         return self.pg(name, pos, "INSERT INTO audit_log (case_ref, stage, actor, detail, created_at) VALUES ($1, $2, $3, $4::jsonb, now())",
                        "={{ [$json.case_ref || $json.incident_id || $json.message_hash, '" + stage + "', 'automation', JSON.stringify($json.audit || {})] }}")
 
@@ -204,6 +253,11 @@ return $input.all().map(item => {
   return { json: { ...j, text_redacted: text, pii_redactions: hits, injection_suspected: INJECTION.test(String(j.text || '')),
                    audit: { ...(j.audit || {}), pii_redactions: hits } } };
 });"""
+
+
+def sq(expr: str) -> str:
+    """Escape an n8n expression for a T-SQL string literal (Azure SQL node has no bind variables)."""
+    return f"({expr}).replace(/'/g, \"''\")"
 
 
 def redact_js(patterns: list[tuple[str, str, str]]) -> str:

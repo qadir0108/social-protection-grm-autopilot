@@ -14,6 +14,7 @@ import subprocess
 from pathlib import Path
 
 from archdiagrams import CHROME, classify, real, short
+from canvas import tiles
 
 LC = "@n8n/n8n-nodes-langchain."
 FRIENDLY = {
@@ -26,6 +27,9 @@ FRIENDLY = {
     "informationExtractor": "AI: information extractor", "chainLlm": "AI: LLM chain", "sentimentAnalysis": "AI: sentiment",
     "toolHttpRequest": "AI tool: HTTP", "vectorStoreQdrant": "Vector store: Qdrant", "embeddingsOpenAi": "Embeddings",
     "memoryPostgresChat": "AI memory: Postgres", "outputParserStructured": "AI: structured output parser", "anthropic": "AI: Claude vision",
+    "oracleDatabase": "Oracle Database", "microsoftSql": "Azure SQL (Microsoft SQL)", "azureStorage": "Azure Blob Storage",
+    "emailSend": "Email (SMTP)", "vectorStoreAzureAISearch": "Vector store: Azure AI Search", "embeddingsAzureOpenAi": "Embeddings: Azure OpenAI",
+    "memoryRedisChat": "AI memory: Redis",
     "documentDefaultDataLoader": "AI: document loader", "textSplitterRecursiveCharacterTextSplitter": "AI: text splitter",
 }
 
@@ -110,7 +114,14 @@ def build(cfg: dict):
         if L["gate"]:
             body.append('<div class="box warn"><b>Human gates in this workflow:</b> ' + "; ".join(e(g) for g in L["gate"]) + ". A gate that times out counts as not approved.</div>")
         if w.get("n8n"):
-            body.append(figure(w["n8n"], w.get("n8n_caption", f"The workflow in the n8n editor (imported from <code>{e(f['id'])}</code>). Red triangles mark nodes waiting for credentials.")))
+            body.append(figure(w["n8n"], w.get("n8n_caption", f"Overview screenshot from the n8n editor (workflow <code>{e(f['id'])}</code>); red triangles mark nodes waiting for credentials.")
+                               + " Readable sections follow."))
+        sections = tiles(f, Path(cfg["out"]).parent / "canvas", f"wf{k}")
+        for name, lab in sections:
+            fig[0] += 1
+            body.append(f'<section class="wide"><div class="wide-h">Workflow {k}: {e(re.sub(r"^[0-9]+ +", "", short(f["name"])))} · n8n canvas · {e(lab)}</div>'
+                        f'<img src="canvas/{name}"><div class="wide-c">Figure {fig[0]}. Canvas at about 1:1 scale, drawn from the same workflow JSON that n8n imports '
+                        f'(node names, positions and connections as in the editor). Red outline and GATE = Slack approval that fails closed.</div></section>')
     body.append(f'<h2 class="pb">Governance and human gates</h2>{cfg.get("governance", "")}'
                 f'<h3>Gate register ({gates} gates, read from the workflows)</h3>'
                 f'<table><tr><th>Workflow</th><th>Gate</th><th>Slack channel</th><th>Role</th><th>Timeout</th></tr>{gate_rows(flows)}</table>')
@@ -128,6 +139,11 @@ def build(cfg: dict):
 
 
 EXTRA_CSS = """
+@page wide { size: A4 landscape; margin: 9mm 10mm; }
+section.wide { page: wide; break-before: page; break-after: page; }
+section.wide img { width: 100%; border: 1px solid #d0d7de; border-radius: 4px; }
+.wide-h { font-weight: 700; color: #0f766e; font-size: 11pt; margin-bottom: 4pt; }
+.wide-c { font-size: 8.5pt; color: #57606a; margin-top: 3pt; }
 ol { margin: 0 0 8pt 16pt; padding: 0; } li { margin-bottom: 3pt; }
 figure img[src$='.svg'] { width: 100%; }
 table.small td { font-size: 8.4pt; padding: 2pt 5pt; }

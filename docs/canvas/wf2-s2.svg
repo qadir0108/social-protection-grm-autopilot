@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="20.0 -70 1500 600" width="1500" height="600" font-family="Segoe UI, Arial, sans-serif"><defs><pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#dee2e6"/></pattern></defs><rect x="20.0" y="-70" width="1500" height="600" fill="#fafbfc"/><rect x="20.0" y="-70" width="1500" height="600" fill="url(#dots)"/><rect x="-200" y="-460" width="720" height="170" rx="6" fill="#fff5d6" stroke="#f0d78c"/>
+<text x="-188" y="-434" font-size="15" font-weight="700" fill="#3d3a2a">Beneficiary messaging</text>
+<text x="-188" y="-410" font-size="12.5" font-weight="400" fill="#3d3a2a">Only pre-approved templates (Urdu first, English fallback) reach beneficiaries: short,</text>
+<text x="-188" y="-394" font-size="12.5" font-weight="400" fill="#3d3a2a">plain-language, with the case reference and a helpline. Free text never goes out. During shadow</text>
+<text x="-188" y="-378" font-size="12.5" font-weight="400" fill="#3d3a2a">mode every message is approved by the GRM desk.</text>
+<path d="M790,210.0 C855.0,210.0 855.0,210.0 920,210.0" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M911,205.0 L920,210.0 L911,215.0 z" fill="#8f99a8"/>
+<path d="M100,50.0 C165.0,50.0 165.0,50.0 230,50.0" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M221,45.0 L230,50.0 L221,55.0 z" fill="#8f99a8"/>
+<path d="M330,50.0 C395.0,50.0 395.0,50.0 460,50.0" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M451,45.0 L460,50.0 L451,55.0 z" fill="#8f99a8"/>
+<path d="M560,33.333333333333336 C855.0,33.333333333333336 855.0,50.0 1150,50.0" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M1141,45.0 L1150,50.0 L1141,55.0 z" fill="#8f99a8"/>
+<text x="566" y="28.333333333333336" font-size="11" fill="#5c6370">true</text>
+<path d="M560,66.66666666666667 C625.0,66.66666666666667 625.0,210.0 690,210.0" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M681,205.0 L690,210.0 L681,215.0 z" fill="#8f99a8"/>
+<text x="566" y="61.66666666666667" font-size="11" fill="#5c6370">false</text>
+<path d="M1020,193.33333333333334 C1085.0,193.33333333333334 1085.0,50.0 1150,50.0" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M1141,45.0 L1150,50.0 L1141,55.0 z" fill="#8f99a8"/>
+<text x="1026" y="188.33333333333334" font-size="11" fill="#5c6370">true</text>
+<path d="M1020,226.66666666666669 C1085.0,226.66666666666669 1085.0,370.0 1150,370.0" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M1141,365.0 L1150,370.0 L1141,375.0 z" fill="#8f99a8"/>
+<text x="1026" y="221.66666666666669" font-size="11" fill="#5c6370">false</text>
+<path d="M1250,50.0 C1315.0,50.0 1315.0,50.0 1380,50.0" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M1371,45.0 L1380,50.0 L1371,55.0 z" fill="#8f99a8"/>
+<path d="M1250,370.0 C1315.0,370.0 1315.0,50.0 1380,50.0" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M1371,45.0 L1380,50.0 L1371,55.0 z" fill="#8f99a8"/>
+<rect x="0" y="0" width="100" height="100" rx="10" fill="#ffffff" stroke="#adb5bd" stroke-width="2"/>
+<path d="M2,40 L-14,50 L2,60" fill="#e8590c"/>
+<text x="50.0" y="57.0" font-size="19" font-weight="700" fill="#e8590c" text-anchor="middle">CALL</text>
+<text x="50.0" y="122" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">When called</text>
+<rect x="230" y="0" width="100" height="100" rx="10" fill="#ffffff" stroke="#adb5bd" stroke-width="2"/>
+<text x="280.0" y="57.0" font-size="19" font-weight="700" fill="#f08c00" text-anchor="middle">{ }</text>
+<text x="280.0" y="122" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">Render template</text>
+<rect x="460" y="0" width="100" height="100" rx="10" fill="#ffffff" stroke="#adb5bd" stroke-width="2"/>
+<text x="510.0" y="57.0" font-size="19" font-weight="700" fill="#2f9e44" text-anchor="middle">IF</text>
+<text x="510.0" y="122" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">Messaging autonomy</text>
+<text x="510.0" y="139" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">= auto?</text>
+<rect x="690" y="160" width="100" height="100" rx="10" fill="#ffffff" stroke="#e03131" stroke-width="3"/>
+<text x="740.0" y="217.0" font-size="15" font-weight="700" fill="#4a154b" text-anchor="middle">SLACK</text>
+<rect x="760" y="148" width="42" height="20" rx="10" fill="#e03131"/><text x="781" y="163" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">GATE</text>
+<text x="740.0" y="282" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">Gate: GRM desk</text>
+<text x="740.0" y="299" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">approves message</text>
+<text x="740.0" y="318" font-size="11.5" fill="#6a737d" text-anchor="middle">send and wait: approval</text>
+<rect x="920" y="160" width="100" height="100" rx="10" fill="#ffffff" stroke="#adb5bd" stroke-width="2"/>
+<text x="970.0" y="217.0" font-size="19" font-weight="700" fill="#2f9e44" text-anchor="middle">IF</text>
+<text x="970.0" y="282" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">Gate: GRM desk</text>
+<text x="970.0" y="299" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">approves message:</text>
+<text x="970.0" y="316" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">approved?</text>
+<rect x="1150" y="0" width="100" height="100" rx="10" fill="#ffffff" stroke="#adb5bd" stroke-width="2"/>
+<text x="1200.0" y="57.0" font-size="19" font-weight="700" fill="#3b5bdb" text-anchor="middle">HTTP</text>
+<text x="1200.0" y="122" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">SMS / WhatsApp:</text>
+<text x="1200.0" y="139" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">send</text>
+<text x="1200.0" y="158" font-size="11.5" fill="#6a737d" text-anchor="middle">POST SMS_GW_URL</text>
+<rect x="1150" y="320" width="100" height="100" rx="10" fill="#ffffff" stroke="#adb5bd" stroke-width="2"/>
+<text x="1200.0" y="377.0" font-size="15" font-weight="700" fill="#4a154b" text-anchor="middle">SLACK</text>
+<text x="1200.0" y="442" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">Slack: desk calls</text>
+<text x="1200.0" y="459" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">beneficiary</text>
+<text x="1200.0" y="478" font-size="11.5" fill="#6a737d" text-anchor="middle">post: message</text>
+<rect x="1380" y="0" width="100" height="100" rx="10" fill="#ffffff" stroke="#adb5bd" stroke-width="2"/>
+<text x="1430.0" y="57.0" font-size="19" font-weight="700" fill="#c74634" text-anchor="middle">ORCL</text>
+<text x="1430.0" y="122" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">Audit: message</text>
+<text x="1430.0" y="141" font-size="11.5" fill="#6a737d" text-anchor="middle">INSERT</text><text x="34.0" y="516" font-size="13" fill="#868e96">Section 2 of 2</text></svg>

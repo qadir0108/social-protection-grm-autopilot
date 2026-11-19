@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-60 -170 1500 480" width="1500" height="480" font-family="Segoe UI, Arial, sans-serif"><defs><pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#dee2e6"/></pattern></defs><rect x="-60" y="-170" width="1500" height="480" fill="#fafbfc"/><rect x="-60" y="-170" width="1500" height="480" fill="url(#dots)"/><rect x="-200" y="-300" width="600" height="150" rx="6" fill="#fff5d6" stroke="#f0d78c"/>
+<text x="-188" y="-274" font-size="15" font-weight="700" fill="#3d3a2a">Error handler</text>
+<text x="-188" y="-250" font-size="12.5" font-weight="400" fill="#3d3a2a">Any failure is posted to grm-automation with an execution link and audited.</text>
+<text x="-188" y="-234" font-size="12.5" font-weight="400" fill="#3d3a2a">Grievances are never dropped: failed intake items are re-queued for manual</text>
+<text x="-188" y="-218" font-size="12.5" font-weight="400" fill="#3d3a2a">registration.</text>
+<path d="M100,50.0 C170.0,50.0 170.0,50.0 240,50.0" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M231,45.0 L240,50.0 L231,55.0 z" fill="#8f99a8"/>
+<path d="M340,50.0 C410.0,50.0 410.0,-50.0 480,-50.0" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M471,-55.0 L480,-50.0 L471,-45.0 z" fill="#8f99a8"/>
+<path d="M340,50.0 C410.0,50.0 410.0,150.0 480,150.0" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M471,145.0 L480,150.0 L471,155.0 z" fill="#8f99a8"/>
+<rect x="0" y="0" width="100" height="100" rx="10" fill="#ffffff" stroke="#adb5bd" stroke-width="2"/>
+<path d="M2,40 L-14,50 L2,60" fill="#e8590c"/>
+<text x="50.0" y="57.0" font-size="19" font-weight="700" fill="#e03131" text-anchor="middle">ERR</text>
+<text x="50.0" y="122" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">On workflow error</text>
+<rect x="240" y="0" width="100" height="100" rx="10" fill="#ffffff" stroke="#adb5bd" stroke-width="2"/>
+<text x="290.0" y="57.0" font-size="19" font-weight="700" fill="#f08c00" text-anchor="middle">{ }</text>
+<text x="290.0" y="122" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">Format alert</text>
+<rect x="480" y="-100" width="100" height="100" rx="10" fill="#ffffff" stroke="#adb5bd" stroke-width="2"/>
+<text x="530.0" y="-43.0" font-size="15" font-weight="700" fill="#4a154b" text-anchor="middle">SLACK</text>
+<text x="530.0" y="22" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">Slack:</text>
+<text x="530.0" y="39" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">#grm-automation</text>
+<text x="530.0" y="58" font-size="11.5" fill="#6a737d" text-anchor="middle">post: message</text>
+<rect x="480" y="100" width="100" height="100" rx="10" fill="#ffffff" stroke="#adb5bd" stroke-width="2"/>
+<text x="530.0" y="157.0" font-size="19" font-weight="700" fill="#c74634" text-anchor="middle">ORCL</text>
+<text x="530.0" y="222" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">Audit: error</text>
+<text x="530.0" y="241" font-size="11.5" fill="#6a737d" text-anchor="middle">INSERT</text><text x="-46" y="296" font-size="13" fill="#868e96">Section 1 of 1</text></svg>

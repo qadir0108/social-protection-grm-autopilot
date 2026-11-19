@@ -17,16 +17,16 @@
 <rect x="909" y="84" width="269" height="101" rx="10" fill="#f0fdfa" stroke="#99f6e4" stroke-width="1.5"/>
 <rect x="909" y="84" width="269" height="30" rx="10" fill="#0f766e"/><rect x="909" y="104" width="269" height="10" fill="#0f766e"/>
 <text x="921" y="104" fill="#fff" font-size="14" font-weight="700">Systems</text>
-<text x="921" y="134" font-size="13" fill="#1f2937" xml:space="preserve">• Payments: partner banks / agents</text>
-<text x="921" y="151" font-size="13" fill="#1f2937" xml:space="preserve">  ×2</text>
-<text x="921" y="168" font-size="13" fill="#1f2937" xml:space="preserve">• Google Sheets</text>
+<text x="921" y="134" font-size="13" fill="#1f2937" xml:space="preserve">• Oracle Database on Exadata</text>
+<text x="921" y="151" font-size="13" fill="#1f2937" xml:space="preserve">  (on-premise): registry, payments,</text>
+<text x="921" y="168" font-size="13" fill="#1f2937" xml:space="preserve">  GRM, audit ×2</text>
 <rect x="1204" y="84" width="269" height="84" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
 <rect x="1204" y="84" width="269" height="30" rx="10" fill="#334155"/><rect x="1204" y="104" width="269" height="10" fill="#334155"/>
 <text x="1216" y="104" fill="#fff" font-size="14" font-weight="700">Outputs &amp; audit</text>
 <text x="1216" y="134" font-size="13" fill="#1f2937" xml:space="preserve">• Slack notification ×2</text>
-<text x="1216" y="151" font-size="13" fill="#1f2937" xml:space="preserve">• Audit log (Postgres)</text>
+<text x="1216" y="151" font-size="13" fill="#1f2937" xml:space="preserve">• Audit log (Oracle)</text>
 <path d="M293,130 C306.0,130 306.0,130 319,130" fill="none" stroke="#64748b" stroke-width="1.6"  marker-end="url(#ah)"/>
 <path d="M588,130 C601.0,130 601.0,130 614,130" fill="none" stroke="#64748b" stroke-width="1.6"  marker-end="url(#ah)"/>
 <path d="M883,130 C896.0,130 896.0,130 909,130" fill="none" stroke="#64748b" stroke-width="1.6"  marker-end="url(#ah)"/>
 <path d="M1178,130 C1191.0,130 1191.0,130 1204,130" fill="none" stroke="#64748b" stroke-width="1.6"  marker-end="url(#ah)"/>
-<text x="24" y="223" font-size="12" fill="#64748b">14 nodes · 4 deterministic rule / routing / mapping nodes not shown · 1 human gate · Slack approvals time out to &#x27;not approved&#x27; (fail-closed)</text></svg>
+<text x="24" y="223" font-size="12" fill="#64748b">12 nodes · 3 deterministic rule / routing / mapping nodes not shown · 1 human gate · Slack approvals time out to &#x27;not approved&#x27; (fail-closed)</text></svg>

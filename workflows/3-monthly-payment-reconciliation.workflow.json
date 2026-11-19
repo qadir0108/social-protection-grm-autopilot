@@ -41,65 +41,30 @@
     },
     {
       "parameters": {
-        "method": "GET",
-        "url": "={{ $env.PAYMENTS_API_URL || 'https://payments.example.gov/api' }}/cycles/latest/instructions",
-        "options": {
-          "timeout": 20000
-        }
+        "resource": "database",
+        "operation": "execute",
+        "query": "WITH cyc AS (SELECT MAX(cycle_id) id FROM GRM_RO.V_PAYMENT_CYCLES WHERE status = 'CLOSED'),\nins AS (SELECT i.* FROM GRM_RO.V_DISBURSEMENT_INSTRUCTIONS i JOIN cyc ON i.cycle_id = cyc.id),\nsett AS (SELECT s.* FROM GRM_RO.V_BANK_SETTLEMENTS s JOIN cyc ON s.cycle_id = cyc.id),\nj AS (SELECT NVL(i.txn_id, s.txn_id) txn_id, NVL(i.partner, s.partner) partner, i.district_code district, i.amount expected, s.amount settled,\n        CASE WHEN s.txn_id IS NULL THEN 'not_settled' WHEN i.txn_id IS NULL THEN 'unexpected_settlement' WHEN i.amount <> s.amount THEN 'amount_mismatch' END ex_type\n      FROM ins i FULL OUTER JOIN sett s ON s.txn_id = i.txn_id)\nSELECT (SELECT id FROM cyc) AS \"cycle\", COUNT(expected) AS \"instructions\", COUNT(CASE WHEN ex_type IS NULL THEN 1 END) AS \"matched\",\n  SUM(CASE WHEN ex_type IS NULL THEN expected END) AS \"matched_amount\", COUNT(ex_type) AS \"exception_count\",\n  (SELECT JSON_ARRAYAGG(JSON_OBJECT('type' VALUE ex_type, 'txn_id' VALUE txn_id, 'partner' VALUE partner, 'district' VALUE district, 'expected' VALUE expected, 'settled' VALUE settled) RETURNING CLOB)\n     FROM (SELECT * FROM j WHERE ex_type IS NOT NULL FETCH FIRST 400 ROWS ONLY)) AS \"exceptions\"\nFROM j",
+        "options": {}
       },
-      "id": "69779cf1-f806-508d-b3d2-1dbacb86cda6",
-      "name": "Payments: disbursement file",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.3,
+      "id": "4d318b14-64a5-5c04-8757-226a90ff8412",
+      "name": "Exadata: reconcile cycle (SQL)",
+      "type": "n8n-nodes-base.oracleDatabase",
+      "typeVersion": 1,
       "position": [
-        230,
-        -120
-      ],
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000
-    },
-    {
-      "parameters": {
-        "method": "GET",
-        "url": "={{ $env.PAYMENTS_API_URL || 'https://payments.example.gov/api' }}/cycles/latest/settlements",
-        "options": {
-          "timeout": 20000
-        }
-      },
-      "id": "25ce3b51-161f-5ebe-8afb-52737325e6f8",
-      "name": "Partner banks: settlements",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.3,
-      "position": [
-        230,
-        120
-      ],
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000
-    },
-    {
-      "parameters": {},
-      "id": "76ac2307-a205-5479-bc76-19149984ec93",
-      "name": "Both datasets",
-      "type": "n8n-nodes-base.merge",
-      "typeVersion": 3.2,
-      "position": [
-        460,
+        300,
         0
       ]
     },
     {
       "parameters": {
-        "jsCode": "const ins = $('Payments: disbursement file').item.json.items || [], set = $('Partner banks: settlements').item.json.items || [];\nconst byTx = new Map(set.map(s => [s.txn_id, s])); const ex = []; let matched = 0, amt = 0;\nfor (const i of ins) { const s = byTx.get(i.txn_id);\n  if (!s) ex.push({ type: 'not_settled', txn_id: i.txn_id, partner: i.partner, district: i.district, amount: i.amount });\n  else if (Math.abs(s.amount - i.amount) > 0) ex.push({ type: 'amount_mismatch', txn_id: i.txn_id, partner: i.partner, district: i.district, expected: i.amount, settled: s.amount });\n  else { matched++; amt += i.amount; } byTx.delete(i.txn_id); }\nfor (const s of byTx.values()) ex.push({ type: 'unexpected_settlement', txn_id: s.txn_id, partner: s.partner, amount: s.amount });\nreturn [{ json: { cycle: $('Payments: disbursement file').item.json.cycle, instructions: ins.length, matched, matched_amount: amt, exceptions: ex, exception_count: ex.length,\n  match_rate: ins.length ? +(100 * matched / ins.length).toFixed(2) : 0 } }];"
+        "jsCode": "const J = v => typeof v === 'string' ? JSON.parse(v) : (v || []);\nconst r = $json; const ex = J(r.exceptions);\nreturn [{ json: { cycle: r.cycle, instructions: r.instructions, matched: r.matched, matched_amount: r.matched_amount, exceptions: ex, exception_count: r.exception_count,\n  match_rate: r.instructions ? +(100 * r.matched / r.instructions).toFixed(2) : 0, audit: { cycle: r.cycle, exceptions: r.exception_count } } }];"
       },
       "id": "4deca06e-9027-5b4e-8dfa-ee7d386277ea",
       "name": "Reconcile (exact match)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        690,
+        560,
         0
       ]
     },
@@ -202,7 +167,7 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.4,
       "position": [
-        1380,
+        1490,
         -120
       ],
       "webhookId": "c85134fd-a71d-5ebe-a377-7aace7b54881"
@@ -236,35 +201,52 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        1610,
+        1720,
         -120
       ]
     },
     {
       "parameters": {
-        "operation": "append",
-        "documentId": {
-          "__rl": true,
-          "mode": "id",
-          "value": "={{ $env.RECON_SHEET_ID }}"
-        },
-        "sheetName": {
-          "__rl": true,
-          "mode": "name",
-          "value": "Cycles"
-        },
-        "columns": {
-          "mappingMode": "autoMapInputData",
-          "value": {}
-        },
-        "options": {}
+        "resource": "database",
+        "operation": "execute",
+        "query": "BEGIN GRM_PAY.PKG_RECON.FILE_REPORT(p_cycle => :cycle, p_match_rate => :match_rate, p_exceptions => :exceptions, p_narrative => :narrative); END;",
+        "options": {
+          "params": {
+            "values": [
+              {
+                "name": "cycle",
+                "bindDirection": "in",
+                "datatype": "string",
+                "valueString": "={{ String($('Reconcile (exact match)').item.json.cycle) }}"
+              },
+              {
+                "name": "match_rate",
+                "bindDirection": "in",
+                "datatype": "number",
+                "valueNumber": "={{ $('Reconcile (exact match)').item.json.match_rate }}"
+              },
+              {
+                "name": "exceptions",
+                "bindDirection": "in",
+                "datatype": "string",
+                "valueString": "={{ JSON.stringify($('Reconcile (exact match)').item.json.exceptions) }}"
+              },
+              {
+                "name": "narrative",
+                "bindDirection": "in",
+                "datatype": "string",
+                "valueString": "={{ $('Explain exception patterns').item.json.text }}"
+              }
+            ]
+          }
+        }
       },
-      "id": "03d1473a-0aca-5a77-b967-91ad47b6459f",
-      "name": "Sheets: reconciliation report",
-      "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.7,
+      "id": "9d4305bc-cf45-5ccf-8633-a4be4dca5b9d",
+      "name": "Oracle: file reconciliation report",
+      "type": "n8n-nodes-base.oracleDatabase",
+      "typeVersion": 1,
       "position": [
-        1840,
+        1950,
         -200
       ]
     },
@@ -284,7 +266,7 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.4,
       "position": [
-        1840,
+        1950,
         -20
       ],
       "webhookId": "13ae1f55-0a88-5aed-981d-e3aca5fcbb4f"
@@ -312,18 +294,40 @@
     },
     {
       "parameters": {
-        "operation": "executeQuery",
-        "query": "INSERT INTO audit_log (case_ref, stage, actor, detail, created_at) VALUES ($1, $2, $3, $4::jsonb, now())",
+        "resource": "database",
+        "operation": "execute",
+        "query": "INSERT INTO GRM_AUDIT.AUDIT_LOG (case_ref, stage, actor, detail, created_at) VALUES (:case_ref, :stage, 'automation', :detail, SYSTIMESTAMP)",
         "options": {
-          "queryReplacement": "={{ [$json.case_ref || $json.incident_id || $json.message_hash, 'reconciliation', 'automation', JSON.stringify($json.audit || {})] }}"
+          "params": {
+            "values": [
+              {
+                "name": "case_ref",
+                "bindDirection": "in",
+                "datatype": "string",
+                "valueString": "={{ String($json.case_ref || $json.incident_id || $json.order_id || $json.message_hash || $execution.id) }}"
+              },
+              {
+                "name": "stage",
+                "bindDirection": "in",
+                "datatype": "string",
+                "valueString": "reconciliation"
+              },
+              {
+                "name": "detail",
+                "bindDirection": "in",
+                "datatype": "string",
+                "valueString": "={{ JSON.stringify($json.audit || {}) }}"
+              }
+            ]
+          }
         }
       },
       "id": "ebaa0e76-08d1-5b3f-88a6-fbf80fdd96bd",
       "name": "Audit: reconciliation",
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.6,
+      "type": "n8n-nodes-base.oracleDatabase",
+      "typeVersion": 1,
       "position": [
-        2060,
+        2170,
         0
       ]
     }
@@ -355,41 +359,14 @@
       "main": [
         [
           {
-            "node": "Payments: disbursement file",
-            "type": "main",
-            "index": 0
-          },
-          {
-            "node": "Partner banks: settlements",
+            "node": "Exadata: reconcile cycle (SQL)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Payments: disbursement file": {
-      "main": [
-        [
-          {
-            "node": "Both datasets",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Partner banks: settlements": {
-      "main": [
-        [
-          {
-            "node": "Both datasets",
-            "type": "main",
-            "index": 1
-          }
-        ]
-      ]
-    },
-    "Both datasets": {
+    "Exadata: reconcile cycle (SQL)": {
       "main": [
         [
           {
@@ -444,7 +421,7 @@
       "main": [
         [
           {
-            "node": "Sheets: reconciliation report",
+            "node": "Oracle: file reconciliation report",
             "type": "main",
             "index": 0
           }
@@ -458,7 +435,7 @@
         ]
       ]
     },
-    "Sheets: reconciliation report": {
+    "Oracle: file reconciliation report": {
       "main": [
         [
           {
@@ -470,6 +447,17 @@
       ]
     },
     "Slack: clean cycle": {
+      "main": [
+        [
+          {
+            "node": "Audit: reconciliation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack: recon returned": {
       "main": [
         [
           {

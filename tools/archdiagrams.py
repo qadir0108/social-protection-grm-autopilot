@@ -28,6 +28,7 @@ TRIGGERS = {"webhook": "Webhook", "gmailTrigger": "Gmail trigger", "scheduleTrig
             "errorTrigger": "Error trigger", "manualTrigger": "Manual run"}
 AI_KIND = {"agent": "AI agent", "textClassifier": "classifier", "informationExtractor": "extractor", "chainLlm": "LLM chain",
            "sentimentAnalysis": "sentiment", "anthropic": "Claude vision", "toolHttpRequest": "agent tool", "vectorStoreQdrant": "Qdrant RAG",
+           "vectorStoreAzureAISearch": "Azure AI Search RAG", "memoryRedisChat": "Redis memory",
            "memoryPostgresChat": "memory", "outputParserStructured": "structured output", "embeddingsOpenAi": "embeddings",
            "documentDefaultDataLoader": "doc loader", "textSplitterRecursiveCharacterTextSplitter": "text splitter"}
 GUARD_RX = re.compile(r"kill switch|autonomy|redact|injection|tokeni|quarantine|pii|validate|consent|dedup|duplicate|risk decision|eligib", re.I)
@@ -45,13 +46,19 @@ def real(f):
     return [n for n in f["nodes"] if not n["type"].endswith("stickyNote")]
 
 
+DB_TYPES = ("postgres", "oracleDatabase", "microsoftSql")
+
+
 def system_of(n, systems):
     t = n["type"].split(".")[-1]
+    if t in systems:
+        return systems[t]
     if t == "httpRequest":
         m = re.search(r"env\.([A-Z_]+)", str(n["parameters"].get("url", "")))
         key = m.group(1) if m else "HTTP"
         return systems.get(key, key.replace("_URL", "").replace("_API", "").replace("_", " ").title() + " API")
-    return {"postgres": "Postgres", "googleDrive": "Google Drive", "googleSheets": "Google Sheets", "gmail": "Gmail",
+    return {"postgres": "Postgres", "oracleDatabase": "Oracle Database", "microsoftSql": "Azure SQL Database",
+            "azureStorage": "Azure Blob Storage", "emailSend": "Email (SMTP)", "googleDrive": "Google Drive", "googleSheets": "Google Sheets", "gmail": "Gmail",
             "respondToWebhook": "Webhook reply", "slack": "Slack", "extractFromFile": "File extraction"}.get(t)
 
 
@@ -69,7 +76,10 @@ def classify(f, systems, names_by_id):
             if t == "lmChatAnthropic":
                 v = p.get("model", {})
                 models.add(v.get("value") if isinstance(v, dict) else v)
-            elif t not in ("embeddingsOpenAi", "documentDefaultDataLoader", "textSplitterRecursiveCharacterTextSplitter", "outputParserStructured"):
+            if t in ("vectorStoreAzureAISearch", "memoryRedisChat", "vectorStoreQdrant", "memoryPostgresChat"):
+                L["sys"].append(systems.get(t, {"vectorStoreAzureAISearch": "Azure AI Search (policy RAG)", "memoryRedisChat": "Azure Cache for Redis (agent memory)",
+                                               "vectorStoreQdrant": "Qdrant (vector store)", "memoryPostgresChat": "Postgres (agent memory)"}[t]))
+            if t not in ("lmChatAnthropic", "embeddingsOpenAi", "embeddingsAzureOpenAi", "documentDefaultDataLoader", "textSplitterRecursiveCharacterTextSplitter", "outputParserStructured"):
                 kind = AI_KIND.get(t, t)
                 label = re.sub(r"^Tool:\s*", "tool: ", name)
                 L["ai"].append(label if t == "toolHttpRequest" or kind.lower() in name.lower() or "tool:" in label else f"{name} ({kind})")
@@ -79,8 +89,8 @@ def classify(f, systems, names_by_id):
             L["gate"].append(f"{name.split(':', 1)[-1].strip()[:1].upper()}{name.split(':', 1)[-1].strip()[1:]} ({p.get('channelId', {}).get('value', '') if isinstance(p.get('channelId'), dict) else ''})".replace(" ()", ""))
         elif t in ("if", "code") and GUARD_RX.search(name) and not re.search(r"approved\?", name, re.I):
             L["guard"].append(name)
-        elif t == "postgres" and ("audit" in name.lower() or "audit_log" in str(p.get("query", ""))):
-            L["out"].append("Audit log (Postgres)")
+        elif t in DB_TYPES and name.lower().startswith("audit"):
+            L["out"].append("Audit log (" + {"postgres": "Postgres", "oracleDatabase": "Oracle", "microsoftSql": "Azure SQL"}[t] + ")")
         elif t == "slack":
             L["out"].append("Slack notification")
         elif t == "executeWorkflow":
@@ -230,12 +240,14 @@ def scenario_svg(flows, title, systems, names_by_id, channels_note=""):
             p.append(arrow(wx + ww, pos[i["f"]["id"]], 1180, sy[s], color="#94a3b8"))
     # human gates + audit (bottom)
     by = top + max(len(flows) * rowh, len(all_sys) * 64) + 20
+    stores = sorted({re.sub(r" ×\d+$", "", x) for i in info for x in i["L"]["out"] if x.startswith("Audit log")})
+    audit_store = " / ".join(stores) if stores else "Audit log"
     gates = sum(len(i["L"]["gate"]) for i in info)
     p.append(f'<rect x="24" y="{by}" width="760" height="64" rx="10" fill="{COL["gate"][1]}" stroke="{COL["gate"][2]}" stroke-width="1.5"/>'
              f'<text x="40" y="{by + 26}" font-size="15" font-weight="700" fill="{COL["gate"][0]}">Human gates in Slack: {gates}</text>'
              f'<text x="40" y="{by + 47}" font-size="12" fill="#881337">send-and-wait approvals · timeout = not approved · maker-checker for money and data changes</text>')
     p.append(f'<rect x="816" y="{by}" width="760" height="64" rx="10" fill="{COL["out"][1]}" stroke="{COL["out"][2]}" stroke-width="1.5"/>'
-             f'<text x="832" y="{by + 26}" font-size="15" font-weight="700" fill="{COL["out"][0]}">Audit log (Postgres) + error workflow</text>'
+             f'<text x="832" y="{by + 26}" font-size="15" font-weight="700" fill="{COL["out"][0]}">{e(audit_store)} + error workflow</text>'
              f'<text x="832" y="{by + 47}" font-size="12" fill="#334155">every decision, approval and external write recorded · kill switch and autonomy switches in env</text>')
     total = sum(len(real(i["f"])) for i in info)
     sub = f"{len(flows)} n8n workflows · {total} nodes · {sum(len(i['L']['ai']) for i in info)} AI steps · {gates} human gates{(' · ' + channels_note) if channels_note else ''}"
