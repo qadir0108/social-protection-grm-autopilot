@@ -97,7 +97,7 @@ def build(cfg: dict):
 <div class="sub">{e(cfg['subtitle'])}</div>
 <div class="stats"><div class="stat"><b>{len(flows)}</b><span>n8n workflows</span></div><div class="stat"><b>{total}</b><span>nodes</span></div>
 <div class="stat"><b>{ai}</b><span>AI steps (Claude)</span></div><div class="stat"><b>{gates}</b><span>human gates</span></div></div>
-<div class="meta">{e(cfg.get('author', 'Kamran Qadir · AI Automation Expert & AI Transformation Lead · Founder & Chief Architect, Transynq'))} · {e(cfg.get('date', 'November 2026'))}<br>{e(cfg.get('disclaimer', ''))}</div></div>"""]
+<div class="meta">{e(cfg.get('author', 'Kamran Qadir · AI Automation Expert & AI Transformation Lead'))} · {e(cfg.get('date', 'November 2026'))}<br>{e(cfg.get('disclaimer', ''))}</div></div>"""]
     body.append(cfg.get("sections_before", ""))
     body.append('<h2 class="pb">Solution architecture</h2>')
     body.append(figure(arch_by_idx[0], "Solution architecture generated from the workflow JSON: inputs on the left, workflows in the middle, systems on the right; Claude above, human gates and audit below."))
