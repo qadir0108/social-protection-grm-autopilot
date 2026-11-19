@@ -14,7 +14,7 @@ import subprocess
 from pathlib import Path
 
 from archdiagrams import CHROME, classify, real, short
-from canvas import tiles
+from canvas import ROLE_COL, guide_rows, numbered_map
 
 LC = "@n8n/n8n-nodes-langchain."
 FRIENDLY = {
@@ -113,15 +113,17 @@ def build(cfg: dict):
             body.append("<h3>How it works</h3><ol>" + "".join(f"<li>{s}</li>" for s in w["steps"]) + "</ol>")
         if L["gate"]:
             body.append('<div class="box warn"><b>Human gates in this workflow:</b> ' + "; ".join(e(g) for g in L["gate"]) + ". A gate that times out counts as not approved.</div>")
-        if w.get("n8n"):
-            body.append(figure(w["n8n"], w.get("n8n_caption", f"Overview screenshot from the n8n editor (workflow <code>{e(f['id'])}</code>); red triangles mark nodes waiting for credentials.")
-                               + " Readable sections follow."))
-        sections = tiles(f, Path(cfg["out"]).parent / "canvas", f"wf{k}")
-        for name, lab in sections:
-            fig[0] += 1
-            body.append(f'<section class="wide"><div class="wide-h">Workflow {k}: {e(re.sub(r"^[0-9]+ +", "", short(f["name"])))} · n8n canvas · {e(lab)}</div>'
-                        f'<img src="canvas/{name}"><div class="wide-c">Figure {fig[0]}. Canvas at about 1:1 scale, drawn from the same workflow JSON that n8n imports '
-                        f'(node names, positions and connections as in the editor). Red outline and GATE = Slack approval that fails closed.</div></section>')
+        cdir = Path(cfg["out"]).parent / "canvas"
+        cdir.mkdir(exist_ok=True)
+        order, W, H = numbered_map(f, cdir / f"wf{k}-map.svg")
+        fig[0] += 1
+        legend = " ".join(f'<span class="lg"><i style="background:{c}"></i>{r}</span>' for r, c in ROLE_COL.items())
+        rows = "".join(f'<tr><td class="num"><span class="nb" style="background:{ROLE_COL[ro]}">{i}</span></td><td><b>{e(nm)}</b></td><td>{e(ro)}</td><td>{e(ty)}</td><td>{e(de)}</td></tr>'
+                       for i, nm, ro, ty, de in guide_rows(f, order))
+        body.append(f'<section class="wide"><div class="wide-h">Workflow {k}: {e(re.sub(r"^[0-9]+ +", "", short(f["name"])))} · workflow map</div>'
+                    f'<img class="map" src="canvas/wf{k}-map.svg"><div class="wide-c">Figure {fig[0]}. The whole n8n workflow as it is laid out in the editor, drawn from the exported workflow JSON. '
+                    f'Every node carries a number in flow order; the node guide below explains each one. {legend}</div>'
+                    f'<h3 class="guide">Node guide ({len(order)} nodes)</h3><table class="guide"><tr><th>#</th><th>Node</th><th>Role</th><th>Type</th><th>What it does</th></tr>{rows}</table></section>')
     body.append(f'<h2 class="pb">Governance and human gates</h2>{cfg.get("governance", "")}'
                 f'<h3>Gate register ({gates} gates, read from the workflows)</h3>'
                 f'<table><tr><th>Workflow</th><th>Gate</th><th>Slack channel</th><th>Role</th><th>Timeout</th></tr>{gate_rows(flows)}</table>')
@@ -140,8 +142,12 @@ def build(cfg: dict):
 
 EXTRA_CSS = """
 @page wide { size: A4 landscape; margin: 9mm 10mm; }
-section.wide { page: wide; break-before: page; break-after: page; }
-section.wide img { width: 100%; border: 1px solid #d0d7de; border-radius: 4px; }
+section.wide { page: wide; break-before: page; }
+section.wide img.map { display: block; max-width: 100%; max-height: 158mm; margin: 0 auto; border: 1px solid #d0d7de; border-radius: 4px; }
+section.wide h3.guide { margin-top: 10pt; break-after: avoid; }
+table.guide td { font-size: 8.6pt; padding: 2.5pt 5pt; } table.guide td:last-child { color: #374151; }
+.nb { display: inline-block; min-width: 17pt; padding: 1pt 3pt; border-radius: 9pt; color: #fff; font-weight: 700; text-align: center; font-size: 8pt; }
+.lg { white-space: nowrap; margin-right: 8pt; } .lg i { display: inline-block; width: 8pt; height: 8pt; border-radius: 4pt; margin: 0 3pt -1pt 0; }
 .wide-h { font-weight: 700; color: #0f766e; font-size: 11pt; margin-bottom: 4pt; }
 .wide-c { font-size: 8.5pt; color: #57606a; margin-top: 3pt; }
 ol { margin: 0 0 8pt 16pt; padding: 0; } li { margin-bottom: 3pt; }

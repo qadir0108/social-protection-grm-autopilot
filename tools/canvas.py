@@ -251,3 +251,173 @@ def tiles(flow: dict, out_dir: Path, slug: str) -> list[tuple[str, str]]:
         (out_dir / name).write_text(svg(body, vx, vy, TILE_W, tile_h, lab), encoding="utf-8")
         made.append((name, lab))
     return made
+
+
+# ---------------------------------------------------------------- numbered workflow map + node guide
+GUARD = re.compile(r"kill switch|autonomy|redact|injection|tokeni|quarantine|validate|consent|compliance|opt-out|suppression|dedup|claim", re.I)
+ROLE_ORDER = ["Input", "Guardrail", "AI", "Human gate", "System", "Logic", "Notify", "Audit"]
+ROLE_COL = {"Input": "#1d4ed8", "Guardrail": "#b45309", "AI": "#7c3aed", "Human gate": "#be123c", "System": "#0f766e",
+            "Logic": "#475569", "Notify": "#0369a1", "Audit": "#334155"}
+
+
+def role(n):
+    k, p, name = kind(n), n["parameters"], n["name"]
+    if k in TRIG or (k == "wait" and p.get("resume") == "webHook"):
+        return "Input"
+    if n["type"].startswith(LC) or k == "anthropic":
+        return "AI"
+    if k == "slack" and p.get("operation") == "sendAndWait":
+        return "Human gate"
+    if k == "if" and name.endswith("approved?"):
+        return "Human gate"
+    if name.lower().startswith("audit"):
+        return "Audit"
+    if GUARD.search(name):
+        return "Guardrail"
+    if k in ("slack", "gmail", "emailSend"):
+        return "Notify"
+    if k in ("httpRequest", "postgres", "oracleDatabase", "microsoftSql", "azureStorage", "googleDrive", "googleSheets", "executeWorkflow", "extractFromFile"):
+        return "System"
+    return "Logic"
+
+
+def detail(n):
+    k, p = kind(n), n["parameters"]
+    if k == "webhook":
+        return f"POST /{p.get('path', '')}"
+    if k == "scheduleTrigger":
+        try:
+            return "cron " + p["rule"]["interval"][0]["expression"]
+        except Exception:
+            return "schedule"
+    if k == "httpRequest":
+        url = str(p.get("url", ""))
+        m = re.match(r"=\{\{\s*\$env\.([A-Z_]+)", url)
+        host = m.group(1) if m else re.sub(r"^=?https?://", "", url).split("/")[0]
+        path = re.sub(r"\{\{.*?\}\}", "…", url.split("}}", 1)[-1] if m else "/" + "/".join(re.sub(r"^=?https?://", "", url).split("/")[1:]))
+        return f"{p.get('method', 'GET')} {host} {path}"[:95]
+    if k == "slack":
+        ch = p.get("channelId", {})
+        ch = ch.get("value", "") if isinstance(ch, dict) else ch
+        if p.get("operation") == "sendAndWait":
+            lim = (p.get("options") or {}).get("limitWaitTime", {}).get("values", {})
+            return f"approval in {ch}; times out after {lim.get('resumeAmount', '?')} {lim.get('resumeUnit', '')} = not approved"
+        return f"post to {ch}"
+    if k in ("postgres", "oracleDatabase", "microsoftSql"):
+        q = re.sub(r"\s+", " ", str(p.get("query", ""))).lstrip("=").strip()
+        return q[:95] + ("…" if len(q) > 95 else "")
+    if k == "code":
+        js = p.get("jsCode", "")
+        c = re.search(r"//\s*(.+)", js)
+        return (c.group(1).strip() if c else "deterministic JavaScript")[:95]
+    if k == "if" and n["name"].endswith("approved?"):
+        return "continues only on an explicit Approve (reject or timeout takes the other branch)"
+    if k == "if":
+        try:
+            c = p["conditions"]["conditions"][0]
+            return ("if " + re.sub(r"\s+", " ", str(c["leftValue"])).replace("={{", "").replace("}}", "").strip())[:95]
+        except Exception:
+            return "condition"
+    if k == "switch":
+        return "routes to: " + ", ".join(o for o in outputs(n, {}) if o)
+    if k == "set":
+        try:
+            return "maps: " + ", ".join(a["name"] for a in p["assignments"]["assignments"])[:88]
+        except Exception:
+            return "maps fields"
+    if k == "lmChatAnthropic":
+        v = p.get("model", {})
+        return "model " + (v.get("value", "") if isinstance(v, dict) else str(v))
+    if k == "textClassifier":
+        return "classes: " + ", ".join(c["category"] for c in p.get("categories", {}).get("categories", []))[:86]
+    if k in ("toolHttpRequest",):
+        return "read-only tool: " + str(p.get("toolDescription", ""))[:78]
+    if k.startswith("vectorStore"):
+        return f"{p.get('mode', '')} index {p.get('indexName') or (p.get('qdrantCollection') or {}).get('value', '')}"
+    if k in ("gmail", "emailSend"):
+        return "send email (text)"
+    if k == "executeWorkflow":
+        return "runs sub-workflow " + str((p.get("workflowId") or {}).get("value", ""))
+    if k == "agent":
+        return "Claude agent with tools; structured output" if p.get("hasOutputParser") else "Claude agent with tools"
+    if k in ("chainLlm", "informationExtractor", "sentimentAnalysis"):
+        return {"chainLlm": "Claude writes text from the prompt", "informationExtractor": "Claude extracts a structured record", "sentimentAnalysis": "Claude scores sentiment"}[k]
+    if k == "if" and n["name"].endswith("approved?"):
+        return "continues only on an explicit Approve (reject or timeout takes the other branch)"
+    return {"executeWorkflowTrigger": "started by another workflow", "errorTrigger": "runs when any linked workflow fails",
+            "manualTrigger": "manual test run", "embeddingsOpenAi": "embeddings for vector search", "embeddingsAzureOpenAi": "Azure OpenAI embeddings for vector search",
+            "outputParserStructured": "forces the agent's answer into a JSON schema", "merge": "joins parallel branches", "aggregate": "bundles items into one",
+            "splitOut": "one item per element", "noOp": "no-op end", "memoryPostgresChat": "conversation memory (Postgres)", "memoryRedisChat": "conversation memory (Redis)",
+            "documentDefaultDataLoader": "loads file text for embedding", "textSplitterRecursiveCharacterTextSplitter": "splits text into chunks",
+            "wait": "waits for a callback", "respondToWebhook": "replies to the caller", "splitInBatches": "loops over items", "filter": "keeps matching items",
+            "anthropic": "Claude reads the image"}.get(k, k)
+
+
+def flow_order(flow):
+    """Number nodes in reading order: breadth-first from the triggers along main links; AI sub-nodes follow their root."""
+    nodes = [n for n in flow["nodes"] if kind(n) != "stickyNote"]
+    by = {n["name"]: n for n in nodes}
+    conn = flow.get("connections", {})
+    subs = {}
+    for src, kinds in conn.items():
+        for ck, outs in kinds.items():
+            if ck != "main":
+                for out in outs:
+                    for t in out:
+                        subs.setdefault(t["node"], []).append(src)
+    starts = sorted([n for n in nodes if role(n) == "Input" and kind(n) != "wait"], key=lambda n: (n["position"][1], n["position"][0]))
+    order, seen, queue = [], set(), [n["name"] for n in starts]
+    while queue:
+        name = queue.pop(0)
+        if name in seen or name not in by:
+            continue
+        seen.add(name)
+        order.append(name)
+        for s in sorted(subs.get(name, []), key=lambda x: by[x]["position"][0] if x in by else 0):
+            if s not in seen and s in by:
+                seen.add(s)
+                order.append(s)
+                for s2 in subs.get(s, []):
+                    if s2 not in seen and s2 in by:
+                        seen.add(s2)
+                        order.append(s2)
+        nxt = []
+        for out in conn.get(name, {}).get("main", []):
+            for t in out:
+                if t["node"] not in seen:
+                    nxt.append(t["node"])
+        queue += sorted(set(nxt), key=lambda x: (by[x]["position"][1], by[x]["position"][0]) if x in by else (0, 0))
+    rest = sorted([n["name"] for n in nodes if n["name"] not in seen], key=lambda x: (by[x]["position"][0], by[x]["position"][1]))
+    full = order + rest
+    return [x for x in full if role(by[x]) != "Audit"] + [x for x in full if role(by[x]) == "Audit"]   # audit rows read last
+
+
+def numbered_map(flow, out_svg: Path):
+    """Whole workflow on one page with a number badge on every node; returns (order, width, height)."""
+    body, (x0, y0, x1, y1) = render(flow)
+    order = flow_order(flow)
+    by = {n["name"]: n for n in flow["nodes"]}
+    W, H = x1 - x0, y1 - y0
+    r = max(17, W / 95)                       # badge radius scales with the canvas, so numbers print at ~7 pt
+    fs = r * 1.15
+    badges = []
+    for i, name in enumerate(order, 1):
+        n = by[name]
+        x, y = n["position"]
+        w, h = size(n)
+        col = ROLE_COL[role(n)]
+        cx, cy = x + 6, y + 6
+        badges.append(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="{col}" stroke="#ffffff" stroke-width="{r / 6:.1f}"/>'
+                      f'<text x="{cx}" y="{cy + fs * 0.36:.1f}" font-size="{fs:.1f}" font-weight="700" fill="#ffffff" text-anchor="middle">{i}</text>')
+    pad = r * 2
+    out_svg.write_text(svg(body + "".join(badges), x0 - pad, y0 - pad, W + 2 * pad, H + 2 * pad), encoding="utf-8")
+    return order, W, H
+
+
+def guide_rows(flow, order):
+    by = {n["name"]: n for n in flow["nodes"]}
+    rows = []
+    for i, name in enumerate(order, 1):
+        n = by[name]
+        rows.append((i, name, role(n), GLYPH.get(kind(n), (kind(n), ""))[0], detail(n)))
+    return rows
