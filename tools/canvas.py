@@ -118,7 +118,7 @@ def outputs(n, conn):
     return [""] * max(outs, 1)
 
 
-def render(flow: dict) -> tuple[str, tuple[float, float, float, float]]:
+def render(flow: dict, notes: bool = True) -> tuple[str, tuple[float, float, float, float]]:
     nodes = {n["name"]: n for n in flow["nodes"]}
     conn = flow.get("connections", {})
     geo = {}
@@ -128,7 +128,7 @@ def render(flow: dict) -> tuple[str, tuple[float, float, float, float]]:
     parts = []
     # sticky notes first (background)
     for n in flow["nodes"]:
-        if kind(n) != "stickyNote":
+        if kind(n) != "stickyNote" or not notes:
             continue
         x, y, w, h = geo[n["name"]]
         text = re.sub(r"[#*`]", "", n["parameters"].get("content", "")).strip().splitlines()
@@ -173,9 +173,9 @@ def render(flow: dict) -> tuple[str, tuple[float, float, float, float]]:
                     else:  # AI sub-node: top of circle -> bottom of root
                         x1, y1 = sx + sw / 2, sy
                         x2, y2 = tx + tw / 2, ty + th
-                        parts.append(f'<path d="M{x1},{y1} C{x1},{y1 - 60} {x2},{y2 + 60} {x2},{y2}" fill="none" stroke="#9775fa" stroke-width="1.8" stroke-dasharray="6 4"/>')
+                        parts.append(f'<path d="M{x1},{y1} C{x1},{y1 - 60} {x2},{y2 + 60} {x2},{y2}" fill="none" stroke="#8B5CF6" stroke-width="1.8" stroke-dasharray="6 4"/>')
                         lab = ck.replace("ai_", "").replace("languageModel", "model").replace("outputParser", "parser").replace("textSplitter", "splitter")
-                        parts.append(f'<text x="{x1}" y="{y1 - 8}" font-size="10.5" fill="#7048e8" text-anchor="middle">{e(lab)}</text>')
+                        parts.append(f'<text x="{x1}" y="{y1 - 8}" font-size="10.5" fill="#8B5CF6" text-anchor="middle">{e(lab)}</text>')
     # nodes
     for n in flow["nodes"]:
         k = kind(n)
@@ -184,7 +184,7 @@ def render(flow: dict) -> tuple[str, tuple[float, float, float, float]]:
         x, y, w, h = geo[n["name"]]
         label, col = GLYPH.get(k, (k[:5].upper(), "#495057"))
         gate = k == "slack" and n["parameters"].get("operation") == "sendAndWait"
-        stroke = "#e03131" if gate else "#adb5bd"
+        stroke = "#EF4444" if gate else "#ADB5BD"
         if is_sub(n):
             cx, cy = x + 40, y + 40
             parts.append(f'<circle cx="{cx}" cy="{cy}" r="40" fill="#ffffff" stroke="{stroke}" stroke-width="2"/>')
@@ -202,7 +202,7 @@ def render(flow: dict) -> tuple[str, tuple[float, float, float, float]]:
             else:
                 parts.append(f'<text x="{x + w / 2}" y="{y + h / 2 + 7}" font-size="{19 if len(label) <= 4 else 15}" font-weight="700" fill="{col}" text-anchor="middle">{e(label)}</text>')
             if gate:
-                parts.append(f'<rect x="{x + w - 30}" y="{y - 12}" width="42" height="20" rx="10" fill="#e03131"/><text x="{x + w - 9}" y="{y + 3}" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">GATE</text>')
+                parts.append(f'<rect x="{x + w - 30}" y="{y - 12}" width="42" height="20" rx="10" fill="#EF4444"/><text x="{x + w - 9}" y="{y + 3}" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">GATE</text>')
             ly = y + h + 22
         names = [] if (k in WIDE and not is_sub(n)) else wrap(n["name"], 19)
         for i, ln in enumerate(names):
@@ -222,7 +222,7 @@ def svg(body, vx, vy, vw, vh, label=""):
     lab = f'<text x="{vx + 14}" y="{vy + vh - 14}" font-size="13" fill="#868e96">{e(label)}</text>' if label else ""
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{vx} {vy} {vw} {vh}" width="{vw}" height="{vh}" font-family="{FONT}">'
             f'<defs><pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#dee2e6"/></pattern></defs>'
-            f'<rect x="{vx}" y="{vy}" width="{vw}" height="{vh}" fill="#fafbfc"/><rect x="{vx}" y="{vy}" width="{vw}" height="{vh}" fill="url(#dots)"/>{body}{lab}</svg>')
+            f'<rect x="{vx}" y="{vy}" width="{vw}" height="{vh}" fill="#F8FAFC"/><rect x="{vx}" y="{vy}" width="{vw}" height="{vh}" fill="url(#dots)"/>{body}{lab}</svg>')
 
 
 def tiles(flow: dict, out_dir: Path, slug: str) -> list[tuple[str, str]]:
@@ -256,8 +256,9 @@ def tiles(flow: dict, out_dir: Path, slug: str) -> list[tuple[str, str]]:
 # ---------------------------------------------------------------- numbered workflow map + node guide
 GUARD = re.compile(r"kill switch|autonomy|redact|injection|tokeni|quarantine|validate|consent|compliance|opt-out|suppression|dedup|claim", re.I)
 ROLE_ORDER = ["Input", "Guardrail", "AI", "Human gate", "System", "Logic", "Notify", "Audit"]
-ROLE_COL = {"Input": "#1d4ed8", "Guardrail": "#b45309", "AI": "#7c3aed", "Human gate": "#be123c", "System": "#0f766e",
-            "Logic": "#475569", "Notify": "#0369a1", "Audit": "#334155"}
+ROLE_COL = {"Input": "#2563EB", "Guardrail": "#F59E0B", "AI": "#8B5CF6", "Human gate": "#EF4444", "System": "#06B6D4",
+            "Logic": "#6B7280", "Notify": "#1F2937", "Audit": "#0B1220"}   # Transynq brand palette
+ROLE_TXT = {r: ("#0B1220" if r in ("Guardrail", "System") else "#FFFFFF") for r in ROLE_COL}
 
 
 def role(n):
@@ -394,7 +395,7 @@ def flow_order(flow):
 
 def numbered_map(flow, out_svg: Path):
     """Whole workflow on one page with a number badge on every node; returns (order, width, height)."""
-    body, (x0, y0, x1, y1) = render(flow)
+    body, (x0, y0, x1, y1) = render(flow, notes=False)
     order = flow_order(flow)
     by = {n["name"]: n for n in flow["nodes"]}
     W, H = x1 - x0, y1 - y0
@@ -406,9 +407,9 @@ def numbered_map(flow, out_svg: Path):
         x, y = n["position"]
         w, h = size(n)
         col = ROLE_COL[role(n)]
-        cx, cy = x + 6, y + 6
+        cx, cy = x - r * 0.45, y - r * 0.45      # just outside the node's top-left corner
         badges.append(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="{col}" stroke="#ffffff" stroke-width="{r / 6:.1f}"/>'
-                      f'<text x="{cx}" y="{cy + fs * 0.36:.1f}" font-size="{fs:.1f}" font-weight="700" fill="#ffffff" text-anchor="middle">{i}</text>')
+                      f'<text x="{cx}" y="{cy + fs * 0.36:.1f}" font-size="{fs:.1f}" font-weight="700" fill="{ROLE_TXT[role(n)]}" text-anchor="middle">{i}</text>')
     pad = r * 2
     out_svg.write_text(svg(body + "".join(badges), x0 - pad, y0 - pad, W + 2 * pad, H + 2 * pad), encoding="utf-8")
     return order, W, H

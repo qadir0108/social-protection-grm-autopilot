@@ -15,6 +15,8 @@ import uuid
 from collections import Counter
 from pathlib import Path
 
+from layout import declutter
+
 LC = "@n8n/n8n-nodes-langchain."
 B = "n8n-nodes-base."
 MODEL_REASONING = "claude-opus-5-5"   # agents, extraction from messy input, writing
@@ -84,6 +86,7 @@ class Flow:
 
     def export(self) -> dict:
         self.spread()
+        assert declutter(self.nodes, self.conn), f'could not remove overlaps in {self.name}'
         settings = {"executionOrder": "v1"}
         if self.error_wf:
             settings["errorWorkflow"] = self.error_wf

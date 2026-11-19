@@ -14,7 +14,7 @@ import subprocess
 from pathlib import Path
 
 from archdiagrams import CHROME, classify, real, short
-from canvas import ROLE_COL, guide_rows, numbered_map
+from canvas import ROLE_COL, ROLE_TXT, guide_rows, numbered_map
 
 LC = "@n8n/n8n-nodes-langchain."
 FRIENDLY = {
@@ -118,7 +118,7 @@ def build(cfg: dict):
         order, W, H = numbered_map(f, cdir / f"wf{k}-map.svg")
         fig[0] += 1
         legend = " ".join(f'<span class="lg"><i style="background:{c}"></i>{r}</span>' for r, c in ROLE_COL.items())
-        rows = "".join(f'<tr><td class="num"><span class="nb" style="background:{ROLE_COL[ro]}">{i}</span></td><td><b>{e(nm)}</b></td><td>{e(ro)}</td><td>{e(ty)}</td><td>{e(de)}</td></tr>'
+        rows = "".join(f'<tr><td class="num"><span class="nb" style="background:{ROLE_COL[ro]};color:{ROLE_TXT[ro]}">{i}</span></td><td><b>{e(nm)}</b></td><td>{e(ro)}</td><td>{e(ty)}</td><td>{e(de)}</td></tr>'
                        for i, nm, ro, ty, de in guide_rows(f, order))
         body.append(f'<section class="wide"><div class="wide-h">Workflow {k}: {e(re.sub(r"^[0-9]+ +", "", short(f["name"])))} · workflow map</div>'
                     f'<img class="map" src="canvas/wf{k}-map.svg"><div class="wide-c">Figure {fig[0]}. The whole n8n workflow as it is laid out in the editor, drawn from the exported workflow JSON. '
@@ -148,7 +148,7 @@ section.wide h3.guide { margin-top: 10pt; break-after: avoid; }
 table.guide td { font-size: 8.6pt; padding: 2.5pt 5pt; } table.guide td:last-child { color: #374151; }
 .nb { display: inline-block; min-width: 17pt; padding: 1pt 3pt; border-radius: 9pt; color: #fff; font-weight: 700; text-align: center; font-size: 8pt; }
 .lg { white-space: nowrap; margin-right: 8pt; } .lg i { display: inline-block; width: 8pt; height: 8pt; border-radius: 4pt; margin: 0 3pt -1pt 0; }
-.wide-h { font-weight: 700; color: #0f766e; font-size: 11pt; margin-bottom: 4pt; }
+.wide-h { font-weight: 700; color: #2563EB; font-size: 11pt; margin-bottom: 4pt; }
 .wide-c { font-size: 8.5pt; color: #57606a; margin-top: 3pt; }
 ol { margin: 0 0 8pt 16pt; padding: 0; } li { margin-bottom: 3pt; }
 figure img[src$='.svg'] { width: 100%; }

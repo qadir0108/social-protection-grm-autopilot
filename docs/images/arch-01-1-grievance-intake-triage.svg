@@ -1,20 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="432" viewBox="0 0 1500 432" font-family="Segoe UI, Arial, sans-serif"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker></defs><rect width="1500" height="432" fill="#ffffff"/><text x="24" y="36" font-size="22" font-weight="700" fill="#0f172a">1 Grievance Intake &amp; Triage</text><text x="24" y="60" font-size="13" fill="#475569">Social Protection GRM Autopilot · workflow architecture · id SPGIntakeTriage01</text><rect x="24" y="84" width="220" height="135" rx="10" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5"/>
-<rect x="24" y="84" width="220" height="30" rx="10" fill="#1d4ed8"/><rect x="24" y="104" width="220" height="10" fill="#1d4ed8"/>
-<text x="36" y="104" fill="#fff" font-size="14" font-weight="700">Inputs</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="432" viewBox="0 0 1500 432" font-family="Segoe UI, Arial, sans-serif"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker></defs><rect width="1500" height="432" fill="#ffffff"/><text x="24" y="36" font-size="22" font-weight="700" fill="#0f172a">1 Grievance Intake &amp; Triage</text><text x="24" y="60" font-size="13" fill="#475569">Social Protection GRM Autopilot · workflow architecture · id SPGIntakeTriage01</text><rect x="24" y="84" width="220" height="135" rx="10" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1.5"/>
+<rect x="24" y="84" width="220" height="30" rx="10" fill="#2563EB"/><rect x="24" y="104" width="220" height="10" fill="#2563EB"/>
+<text x="36" y="104" font-size="14" font-weight="700" fill="#FFFFFF">Inputs</text>
 <text x="36" y="134" font-size="13" fill="#1f2937" xml:space="preserve">• Webhook: SMS short code</text>
 <text x="36" y="151" font-size="13" fill="#1f2937" xml:space="preserve">• Webhook: WhatsApp</text>
 <text x="36" y="168" font-size="13" fill="#1f2937" xml:space="preserve">• Webhook: Web portal</text>
 <text x="36" y="185" font-size="13" fill="#1f2937" xml:space="preserve">• Schedule: Field-office</text>
 <text x="36" y="202" font-size="13" fill="#1f2937" xml:space="preserve">  tablets (15 min)</text>
-<rect x="270" y="84" width="220" height="101" rx="10" fill="#fffbeb" stroke="#fde68a" stroke-width="1.5"/>
-<rect x="270" y="84" width="220" height="30" rx="10" fill="#b45309"/><rect x="270" y="104" width="220" height="10" fill="#b45309"/>
-<text x="282" y="104" fill="#fff" font-size="14" font-weight="700">Guardrails</text>
+<rect x="270" y="84" width="220" height="101" rx="10" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1.5"/>
+<rect x="270" y="84" width="220" height="30" rx="10" fill="#F59E0B"/><rect x="270" y="104" width="220" height="10" fill="#F59E0B"/>
+<text x="282" y="104" font-size="14" font-weight="700" fill="#0B1220">Guardrails</text>
 <text x="282" y="134" font-size="13" fill="#1f2937" xml:space="preserve">• Kill switch: GRM paused?</text>
 <text x="282" y="151" font-size="13" fill="#1f2937" xml:space="preserve">• Tokenise + redact</text>
 <text x="282" y="168" font-size="13" fill="#1f2937" xml:space="preserve">• Injection suspected?</text>
-<rect x="516" y="84" width="220" height="254" rx="10" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1.5"/>
-<rect x="516" y="84" width="220" height="30" rx="10" fill="#7c3aed"/><rect x="516" y="104" width="220" height="10" fill="#7c3aed"/>
-<text x="528" y="104" fill="#fff" font-size="14" font-weight="700">AI (Claude)</text>
+<rect x="516" y="84" width="220" height="254" rx="10" fill="#F5F3FF" stroke="#DDD6FE" stroke-width="1.5"/>
+<rect x="516" y="84" width="220" height="30" rx="10" fill="#8B5CF6"/><rect x="516" y="104" width="220" height="10" fill="#8B5CF6"/>
+<text x="528" y="104" font-size="14" font-weight="700" fill="#FFFFFF">AI (Claude)</text>
 <text x="528" y="134" font-size="13" fill="#1f2937" xml:space="preserve">• Translate + summarise</text>
 <text x="528" y="151" font-size="13" fill="#1f2937" xml:space="preserve">  (Claude Haiku) (extractor)</text>
 <text x="528" y="168" font-size="13" fill="#1f2937" xml:space="preserve">• Classify grievance</text>
@@ -27,9 +27,9 @@
 <text x="528" y="287" font-size="13" fill="#1f2937" xml:space="preserve">  (extractor)</text>
 <text x="528" y="304" font-size="13" fill="#1f2937" xml:space="preserve">• Model: claude-haiku-5-5,</text>
 <text x="528" y="321" font-size="13" fill="#1f2937" xml:space="preserve">  claude-opus-5-5</text>
-<rect x="762" y="84" width="220" height="288" rx="10" fill="#fff1f2" stroke="#fecdd3" stroke-width="1.5"/>
-<rect x="762" y="84" width="220" height="30" rx="10" fill="#be123c"/><rect x="762" y="104" width="220" height="10" fill="#be123c"/>
-<text x="774" y="104" fill="#fff" font-size="14" font-weight="700">Human gates</text>
+<rect x="762" y="84" width="220" height="288" rx="10" fill="#FEF2F2" stroke="#FECACA" stroke-width="1.5"/>
+<rect x="762" y="84" width="220" height="30" rx="10" fill="#EF4444"/><rect x="762" y="104" width="220" height="10" fill="#EF4444"/>
+<text x="774" y="104" font-size="14" font-weight="700" fill="#FFFFFF">Human gates</text>
 <text x="774" y="134" font-size="13" fill="#1f2937" xml:space="preserve">• Re-issue payment (maker)</text>
 <text x="774" y="151" font-size="13" fill="#1f2937" xml:space="preserve">  (#grm-district-officers)</text>
 <text x="774" y="168" font-size="13" fill="#1f2937" xml:space="preserve">• Re-issue payment (checker)</text>
@@ -44,9 +44,9 @@
 <text x="774" y="321" font-size="13" fill="#1f2937" xml:space="preserve">  (#grm-district-officers)</text>
 <text x="774" y="338" font-size="13" fill="#1f2937" xml:space="preserve">• Record change (checker)</text>
 <text x="774" y="355" font-size="13" fill="#1f2937" xml:space="preserve">  (#grm-registry-supervisors)</text>
-<rect x="1008" y="84" width="220" height="169" rx="10" fill="#f0fdfa" stroke="#99f6e4" stroke-width="1.5"/>
-<rect x="1008" y="84" width="220" height="30" rx="10" fill="#0f766e"/><rect x="1008" y="104" width="220" height="10" fill="#0f766e"/>
-<text x="1020" y="104" fill="#fff" font-size="14" font-weight="700">Systems</text>
+<rect x="1008" y="84" width="220" height="169" rx="10" fill="#ECFEFF" stroke="#A5F3FC" stroke-width="1.5"/>
+<rect x="1008" y="84" width="220" height="30" rx="10" fill="#06B6D4"/><rect x="1008" y="104" width="220" height="10" fill="#06B6D4"/>
+<text x="1020" y="104" font-size="14" font-weight="700" fill="#0B1220">Systems</text>
 <text x="1020" y="134" font-size="13" fill="#1f2937" xml:space="preserve">• GRM case management system</text>
 <text x="1020" y="151" font-size="13" fill="#1f2937" xml:space="preserve">  ×5</text>
 <text x="1020" y="168" font-size="13" fill="#1f2937" xml:space="preserve">• Oracle Database on Exadata</text>
@@ -54,9 +54,9 @@
 <text x="1020" y="202" font-size="13" fill="#1f2937" xml:space="preserve">  payments, GRM, audit ×6</text>
 <text x="1020" y="219" font-size="13" fill="#1f2937" xml:space="preserve">• Biometric verification</text>
 <text x="1020" y="236" font-size="13" fill="#1f2937" xml:space="preserve">  service</text>
-<rect x="1254" y="84" width="220" height="118" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
-<rect x="1254" y="84" width="220" height="30" rx="10" fill="#334155"/><rect x="1254" y="104" width="220" height="10" fill="#334155"/>
-<text x="1266" y="104" fill="#fff" font-size="14" font-weight="700">Outputs &amp; audit</text>
+<rect x="1254" y="84" width="220" height="118" rx="10" fill="#F8FAFC" stroke="#E5E7EB" stroke-width="1.5"/>
+<rect x="1254" y="84" width="220" height="30" rx="10" fill="#1F2937"/><rect x="1254" y="104" width="220" height="10" fill="#1F2937"/>
+<text x="1266" y="104" font-size="14" font-weight="700" fill="#FFFFFF">Outputs &amp; audit</text>
 <text x="1266" y="134" font-size="13" fill="#1f2937" xml:space="preserve">• Slack notification ×4</text>
 <text x="1266" y="151" font-size="13" fill="#1f2937" xml:space="preserve">• Runs: 2 Beneficiary</text>
 <text x="1266" y="168" font-size="13" fill="#1f2937" xml:space="preserve">  Messaging (Urdu / English)</text>

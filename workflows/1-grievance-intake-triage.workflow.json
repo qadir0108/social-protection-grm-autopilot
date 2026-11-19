@@ -1322,7 +1322,7 @@
       "parameters": {
         "content": "### D. Eligibility dispute\nAI only summarises. An eligibility officer decides whether to schedule a re-survey; nobody is removed or added automatically.",
         "width": 540,
-        "height": 120,
+        "height": 82,
         "color": 6
       },
       "id": "63f3b5ab-7b79-5de9-a437-bb931fb51329",
@@ -1331,7 +1331,7 @@
       "typeVersion": 1,
       "position": [
         2460,
-        380
+        418
       ]
     },
     {
@@ -1555,14 +1555,14 @@
       "typeVersion": 3.4,
       "position": [
         3830,
-        620
+        641
       ]
     },
     {
       "parameters": {
         "content": "### E. Data update\nClaude extracts the requested change; two officers approve before the registry is written.",
         "width": 500,
-        "height": 110,
+        "height": 92,
         "color": 2
       },
       "id": "006bbb64-1c63-5b80-ac16-a22b2dbde511",
@@ -1571,7 +1571,7 @@
       "typeVersion": 1,
       "position": [
         2460,
-        880
+        898
       ]
     },
     {

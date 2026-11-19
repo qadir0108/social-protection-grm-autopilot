@@ -19,10 +19,10 @@ LC = "@n8n/n8n-nodes-langchain."
 CHROME = next((p for p in [r"C:\Program Files\Google\Chrome\Application\chrome.exe",
                            r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe"] if os.path.exists(p)), "chrome")
 FONT = "Segoe UI, Arial, sans-serif"
-COL = {  # header colour, fill, stroke
-    "in": ("#1d4ed8", "#eff6ff", "#bfdbfe"), "guard": ("#b45309", "#fffbeb", "#fde68a"), "ai": ("#7c3aed", "#f5f3ff", "#ddd6fe"),
-    "gate": ("#be123c", "#fff1f2", "#fecdd3"), "sys": ("#0f766e", "#f0fdfa", "#99f6e4"), "out": ("#334155", "#f8fafc", "#cbd5e1"),
-    "wf": ("#0f172a", "#ffffff", "#94a3b8"),
+COL = {  # header colour, fill, stroke, header text (Transynq brand palette)
+    "in": ("#2563EB", "#EFF6FF", "#BFDBFE", "#FFFFFF"), "guard": ("#F59E0B", "#FFFBEB", "#FDE68A", "#0B1220"), "ai": ("#8B5CF6", "#F5F3FF", "#DDD6FE", "#FFFFFF"),
+    "gate": ("#EF4444", "#FEF2F2", "#FECACA", "#FFFFFF"), "sys": ("#06B6D4", "#ECFEFF", "#A5F3FC", "#0B1220"), "out": ("#1F2937", "#F8FAFC", "#E5E7EB", "#FFFFFF"),
+    "wf": ("#0B1220", "#FFFFFF", "#94A3B8", "#FFFFFF"),
 }
 TRIGGERS = {"webhook": "Webhook", "gmailTrigger": "Gmail trigger", "scheduleTrigger": "Schedule", "executeWorkflowTrigger": "Called by workflow",
             "errorTrigger": "Error trigger", "manualTrigger": "Manual run"}
@@ -124,7 +124,7 @@ def wrap(text, width):
 
 def box(x, y, w, kind, title, items, chars, line=17):
     """A titled column box; returns (svg, height)."""
-    hc, fill, stroke = COL[kind]
+    hc, fill, stroke, tc = COL[kind]
     rows = []
     for it in items or ["—"]:
         for i, ln in enumerate(wrap(it, chars)):
@@ -132,7 +132,7 @@ def box(x, y, w, kind, title, items, chars, line=17):
     h = 38 + len(rows) * line + 12
     s = [f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="10" fill="{fill}" stroke="{stroke}" stroke-width="1.5"/>',
          f'<rect x="{x}" y="{y}" width="{w}" height="30" rx="10" fill="{hc}"/><rect x="{x}" y="{y + 20}" width="{w}" height="10" fill="{hc}"/>',
-         f'<text x="{x + 12}" y="{y + 20}" fill="#fff" font-size="14" font-weight="700">{e(title)}</text>']
+         f'<text x="{x + 12}" y="{y + 20}" font-size="14" font-weight="700" fill="{tc}">{e(title)}</text>']
     for i, r in enumerate(rows):
         s.append(f'<text x="{x + 12}" y="{y + 50 + i * line}" font-size="13" fill="#1f2937" xml:space="preserve">{e(r)}</text>')
     return "\n".join(s), h
@@ -208,11 +208,11 @@ def scenario_svg(flows, title, systems, names_by_id, channels_note=""):
         f, y = i["f"], top + r * rowh
         n_ai, n_g = len(i["L"]["ai"]), len(i["L"]["gate"])
         trig = ", ".join(x.split(":")[0] for x in i["L"]["in"]) or "—"
-        p.append(f'<rect x="{wx}" y="{y}" width="{ww}" height="{rowh - 18}" rx="10" fill="#fff" stroke="#0f766e" stroke-width="1.8"/>')
+        p.append(f'<rect x="{wx}" y="{y}" width="{ww}" height="{rowh - 18}" rx="10" fill="#fff" stroke="#2563EB" stroke-width="1.8"/>')
         p.append(f'<text x="{wx + 14}" y="{y + 24}" font-size="15" font-weight="700" fill="#0f172a">{e(short(f["name"]))}</text>')
         p.append(f'<text x="{wx + 14}" y="{y + 44}" font-size="12" fill="#475569">{len(real(f))} nodes · {n_ai} AI steps · {n_g} human gate{"s" if n_g != 1 else ""} · trigger: {e(trig)}</text>')
         if i["calls"]:
-            p.append(f'<text x="{wx + 14}" y="{y + 62}" font-size="12" fill="#0f766e">→ runs: {e(", ".join(i["calls"]))}</text>')
+            p.append(f'<text x="{wx + 14}" y="{y + 62}" font-size="12" fill="#2563EB">→ runs: {e(", ".join(i["calls"]))}</text>')
         pos[f["id"]] = y + (rowh - 18) / 2
         if n_ai:
             p.append(f'<path d="M{wx + ww - 30},{y} L{wx + ww - 30},128" stroke="{COL["ai"][2]}" stroke-width="1.2" stroke-dasharray="3 3"/>' if r == 0 else "")
@@ -233,7 +233,7 @@ def scenario_svg(flows, title, systems, names_by_id, channels_note=""):
         lines = wrap(s, 40)[:2]
         p.append(f'<rect x="1180" y="{y}" width="396" height="52" rx="8" fill="{COL["sys"][1]}" stroke="{COL["sys"][2]}" stroke-width="1.5"/>')
         for j, ln in enumerate(lines):
-            p.append(f'<text x="1196" y="{y + (31 if len(lines) == 1 else 22) + j * 18}" font-size="14" font-weight="600" fill="#134e4a">{e(ln)}</text>')
+            p.append(f'<text x="1196" y="{y + (31 if len(lines) == 1 else 22) + j * 18}" font-size="14" font-weight="600" fill="#0B1220">{e(ln)}</text>')
         sy[s] = y + 26
     for i in info:
         for s in i["sys"]:
