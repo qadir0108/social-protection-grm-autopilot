@@ -1,0 +1,2745 @@
+{
+  "id": "SPGIntakeTriage01",
+  "name": "Social Protection GRM: 1 Grievance Intake & Triage",
+  "active": false,
+  "versionId": "c582003a-a0e9-5c72-aefc-96b12617b16e",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Grievance intake & triage\nGrievances arrive by SMS short code, WhatsApp, the web portal and field-office tablets, mostly in Urdu or Roman Urdu. Identifiers are tokenised before anything else; Claude translates and classifies; each category has its own lane. Officers decide every eligibility, payment and record change; automation prepares the evidence.",
+        "width": 820,
+        "height": 200
+      },
+      "id": "31675925-7a05-5e00-8a29-027b17a2d7a2",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        -620
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Do-no-harm rules\n- **No automated denial or reduction of any benefit.** AI never decides eligibility.\n- **Maker-checker** for payment re-issue and record changes.\n- CNIC tokenised (hash) before models, logs and Slack; mobile/IBAN redacted.\n- **Fraud and staff complaints are confidential**: complainant identity never leaves the case system.\n- Kill switch GRM_AUTOMATION_PAUSED; injection quarantine; audit of every step and approver.",
+        "width": 760,
+        "height": 230,
+        "color": 7
+      },
+      "id": "6e07be7e-7861-569d-aacc-0669bfddb43d",
+      "name": "Governance",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        700,
+        -620
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "grm/sms",
+        "responseMode": "onReceived",
+        "authentication": "headerAuth",
+        "options": {}
+      },
+      "id": "2de6a6cf-6578-516a-9d45-fd97833513df",
+      "name": "SMS short code",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        -120
+      ],
+      "webhookId": "852db957-fe10-5f96-923d-3c17cfc710ed"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "grm/whatsapp",
+        "responseMode": "onReceived",
+        "authentication": "headerAuth",
+        "options": {}
+      },
+      "id": "bad68d0e-fa4c-5115-a6e7-5c04b09bd527",
+      "name": "WhatsApp",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        80
+      ],
+      "webhookId": "36f6fff0-21ed-5917-80b3-232e678a689d"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "grm/portal",
+        "responseMode": "onReceived",
+        "authentication": "headerAuth",
+        "options": {}
+      },
+      "id": "ca0e8a8e-1c58-5836-ac2d-72bf6e73f6c0",
+      "name": "Web portal",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        280
+      ],
+      "webhookId": "034d5742-8e39-55e7-adf8-e467377f3eb9"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "*/15 * * * *"
+            }
+          ]
+        }
+      },
+      "id": "dfa40ebe-18f7-535a-9034-5acf78913e13",
+      "name": "Field-office tablets (15 min)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.CASE_API_URL || 'https://grm.example.gov/api' }}/field-forms",
+        "options": {
+          "timeout": 20000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "status",
+              "value": "submitted"
+            }
+          ]
+        }
+      },
+      "id": "d495c30b-16d5-55e2-bca3-47c1b2310bf0",
+      "name": "Field app: new forms",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        220,
+        480
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6220e0f5-f7ee-5bd5-955b-9b6300e878ec",
+              "name": "channel",
+              "value": "sms",
+              "type": "string"
+            },
+            {
+              "id": "61c25339-a2de-52ab-b79f-258fd8c44a42",
+              "name": "contact",
+              "value": "={{ $json.body.from }}",
+              "type": "string"
+            },
+            {
+              "id": "d98c171b-605a-502f-962a-3ed2ac69ca11",
+              "name": "cnic_raw",
+              "value": "={{ ($json.body.text.match(/\\d{5}-?\\d{7}-?\\d/) || [''])[0] }}",
+              "type": "string"
+            },
+            {
+              "id": "f4f535b6-ff80-5a77-a67c-aa6f491c763f",
+              "name": "text",
+              "value": "={{ $json.body.text }}",
+              "type": "string"
+            },
+            {
+              "id": "43f05ddc-296a-5837-bc12-49113b9ee92e",
+              "name": "district",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "e386e9c3-bb4d-5f56-b2b7-5c1f54f3b1dc",
+      "name": "Normalise SMS",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "eb023a1c-aefd-5d99-95df-61fdefed18c6",
+              "name": "channel",
+              "value": "whatsapp",
+              "type": "string"
+            },
+            {
+              "id": "2291cdea-800f-59fd-8530-b2da2216b008",
+              "name": "contact",
+              "value": "={{ $json.body.wa_id }}",
+              "type": "string"
+            },
+            {
+              "id": "73476f98-17be-538f-b857-313759b75eb6",
+              "name": "cnic_raw",
+              "value": "={{ $json.body.cnic || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "7e77a7dd-6324-558d-9618-229b91edf8be",
+              "name": "text",
+              "value": "={{ $json.body.message }}",
+              "type": "string"
+            },
+            {
+              "id": "57ba4141-7d40-588d-8df0-932439229227",
+              "name": "district",
+              "value": "={{ $json.body.district || '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "17ddf08e-d23b-5572-a5e6-bff24d65d8c9",
+      "name": "Normalise WhatsApp",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1c865301-cc3b-5624-bf3f-713c9d009b63",
+              "name": "channel",
+              "value": "portal",
+              "type": "string"
+            },
+            {
+              "id": "23489732-c60f-5f23-b837-98bcbce7c03c",
+              "name": "contact",
+              "value": "={{ $json.body.mobile }}",
+              "type": "string"
+            },
+            {
+              "id": "06f52ab7-d438-5be3-8905-0cb663289fd4",
+              "name": "cnic_raw",
+              "value": "={{ $json.body.cnic }}",
+              "type": "string"
+            },
+            {
+              "id": "272a1b09-4ddc-5b43-9013-82a6cd6afac4",
+              "name": "text",
+              "value": "={{ $json.body.description }}",
+              "type": "string"
+            },
+            {
+              "id": "0b2fd55e-9d90-563f-880c-d132ad58f6e1",
+              "name": "district",
+              "value": "={{ $json.body.district }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "42e8c068-876a-5902-a66d-cce900992dc7",
+      "name": "Normalise portal",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d774c47b-a830-56ed-89b8-84233c05d3a2",
+              "name": "channel",
+              "value": "field",
+              "type": "string"
+            },
+            {
+              "id": "5b713b79-8d16-5825-b4ac-4a6d5bb9ec16",
+              "name": "contact",
+              "value": "={{ $json.mobile }}",
+              "type": "string"
+            },
+            {
+              "id": "d37a669e-8403-50ea-b40f-723acb9b2cea",
+              "name": "cnic_raw",
+              "value": "={{ $json.cnic }}",
+              "type": "string"
+            },
+            {
+              "id": "d11fb176-dd9b-5750-bffe-b0b4237bda4f",
+              "name": "text",
+              "value": "={{ $json.grievance_text }}",
+              "type": "string"
+            },
+            {
+              "id": "8ff8ebb8-98ce-5126-89d8-0218e07a1b70",
+              "name": "district",
+              "value": "={{ $json.district }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "5f86f355-4648-51ee-b46e-67ef0dc112cc",
+      "name": "Normalise field form",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "numberInputs": 4
+      },
+      "id": "872870d6-1530-5a57-9c7e-86c619e45a9d",
+      "name": "Merge channels",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        680,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "dfcaa059-8b20-5f7a-8a0f-91d421dc3a76",
+              "leftValue": "={{ $env.GRM_AUTOMATION_PAUSED === 'true' }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "908cf87f-2b3b-539e-b5cc-91d9685349ea",
+      "name": "Kill switch: GRM paused?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        900,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#grm-intake",
+          "mode": "name"
+        },
+        "text": "=:pause_button: Automation paused. New {{ $json.channel }} grievance from district {{ $json.district || 'unknown' }}; please register manually.",
+        "otherOptions": {}
+      },
+      "id": "1db1361b-b5c5-5f4c-aad3-b29c2ec5c41e",
+      "name": "Slack: manual intake",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        1120,
+        -20
+      ],
+      "webhookId": "b90a8942-1292-554b-b7ab-21e86dd46325"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Governance: models never see raw identifiers; instructions inside a message are data.\nconst PATTERNS = [[\"\\\\b\\\\d{5}-?\\\\d{7}-?\\\\d\\\\b\", \"g\", \"[CNIC]\"], [\"\\\\b(?:\\\\+?92|0)3\\\\d{2}[- ]?\\\\d{7}\\\\b\", \"g\", \"[MOBILE]\"], [\"\\\\bPK\\\\d{2}[A-Z]{4}\\\\d{16}\\\\b\", \"gi\", \"[IBAN]\"], [\"[A-Z0-9._%+-]+@[A-Z0-9.-]+\\\\.[A-Z]{2,}\", \"gi\", \"[EMAIL]\"]];\nconst INJECTION = /(ignore|disregard|forget) (all |any )?(previous|prior|above) (instructions|rules)|system prompt|you are now|act as (an?|the) |developer mode|reveal (your|the) (prompt|instructions)/i;\nreturn $input.all().map(item => {\n  const j = item.json; let text = String(j.text || ''), hits = 0;\n  for (const [src, flags, tag] of PATTERNS) text = text.replace(new RegExp(src, flags), () => (hits++, tag));\n  const crypto = require('crypto');\n  const token = j.cnic_raw ? crypto.createHash('sha256').update(String(j.cnic_raw).replace(/-/g, '') + ($env.CNIC_SALT || 'demo-salt')).digest('hex').slice(0, 24) : null;\n  const contact_token = j.contact ? crypto.createHash('sha256').update(String(j.contact) + ($env.CNIC_SALT || 'demo-salt')).digest('hex').slice(0, 24) : null;\n  return { json: { channel: j.channel, district: j.district, beneficiary_token: token, contact_token, reply_contact: j.contact, case_ref: 'GRM-' + Date.now().toString(36).toUpperCase(), text_redacted: text, pii_redactions: hits, injection_suspected: INJECTION.test(String(j.text || '')),\n                   audit: { ...(j.audit || {}), pii_redactions: hits } } };\n});"
+      },
+      "id": "c72d41e9-d05c-5be4-8345-087b1d987731",
+      "name": "Tokenise + redact",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "52e41f0d-5251-5369-905c-a5ecfd1d2596",
+              "leftValue": "={{ $json.injection_suspected }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "5ffa0fb3-b305-5389-9341-0a28808c15cf",
+      "name": "Injection suspected?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1340,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#grm-intake",
+          "mode": "name"
+        },
+        "text": "=:shield: Grievance {{ $json.case_ref }} held for a GRM officer (unusual content). No automated action.",
+        "otherOptions": {}
+      },
+      "id": "9db492c1-5508-5cb2-b6f7-b7ea6f54066a",
+      "name": "Slack: quarantined",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        1560,
+        -20
+      ],
+      "webhookId": "fec2c4a8-60d6-5aee-b221-b8917d9e378f"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CASE_API_URL || 'https://grm.example.gov/api' }}/cases",
+        "options": {
+          "timeout": 20000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ case_ref: $json.case_ref, channel: $json.channel, district: $json.district, beneficiary_token: $json.beneficiary_token, text_redacted: $json.text_redacted }) }}"
+      },
+      "id": "7b0a8eb3-1183-5d4a-8db2-cab01c8905e6",
+      "name": "CMS: register case",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1560,
+        180
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "text": "={{ $('Tokenise + redact').item.json.text_redacted }}",
+        "schemaType": "fromJson",
+        "jsonSchemaExample": "{\n  \"language\": \"ur-Latn\",\n  \"english\": \"I did not receive my last instalment and the agent kept 2000 rupees\",\n  \"reply_language\": \"ur\",\n  \"urgency\": \"high\"\n}",
+        "options": {
+          "systemPromptTemplate": "The text is a grievance to a national cash-transfer programme, often in Urdu or Roman Urdu. Translate it to English faithfully (do not add facts). language: ur, ur-Latn, en, sd, ps or other. reply_language: ur unless they wrote in English. urgency: high if hunger, medical emergency, violence or exploitation is mentioned."
+        }
+      },
+      "id": "ce4dda17-6d03-590a-b41c-3dc29d172c10",
+      "name": "Translate + summarise (Claude Haiku)",
+      "type": "@n8n/n8n-nodes-langchain.informationExtractor",
+      "typeVersion": 1.2,
+      "position": [
+        1780,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-haiku-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 4096
+        }
+      },
+      "id": "f12641c9-44de-5f87-adfb-047759b73289",
+      "name": "Claude Haiku (translate)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        1780,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "inputText": "={{ $json.output.english }}",
+        "categories": {
+          "categories": [
+            {
+              "category": "payment_not_received",
+              "description": "Instalment not received, partially received or delayed"
+            },
+            {
+              "category": "biometric_failure",
+              "description": "Fingerprint / identity verification failed at the payment point"
+            },
+            {
+              "category": "unauthorised_deduction",
+              "description": "Agent, retailer or anyone took money, demanded a fee or a bribe"
+            },
+            {
+              "category": "eligibility_dispute",
+              "description": "Not enrolled, removed from the programme, or disputes the poverty score"
+            },
+            {
+              "category": "data_update",
+              "description": "Change of mobile number, address, family members or nominee"
+            },
+            {
+              "category": "staff_complaint",
+              "description": "Misconduct, harassment or rudeness by programme staff or partners"
+            },
+            {
+              "category": "other",
+              "description": "Information request or anything else"
+            }
+          ]
+        },
+        "options": {
+          "fallback": "other",
+          "enableAutoFixing": true,
+          "systemPromptTemplate": "Route a grievance for a social protection programme. If money was taken or a fee demanded, choose unauthorised_deduction even if a payment was also delayed. If staff misconduct is described, choose staff_complaint."
+        }
+      },
+      "id": "ba9bb6f2-90d6-5b66-8bd5-4b562ecc9f92",
+      "name": "Classify grievance",
+      "type": "@n8n/n8n-nodes-langchain.textClassifier",
+      "typeVersion": 1.1,
+      "position": [
+        2020,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-haiku-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 4096
+        }
+      },
+      "id": "cc183fdf-cb70-5ceb-8e96-f6f63d3bb891",
+      "name": "Claude Haiku (router)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        2020,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "35d733ab-996f-59fc-9ea4-4bbaf432655c",
+              "leftValue": "={{ $('Translate + summarise (Claude Haiku)').item.json.output.urgency === 'high' }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f711a2bf-dd2c-55ac-bef9-2fb0f8ee1aab",
+      "name": "Urgent welfare risk?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1780,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#grm-urgent",
+          "mode": "name"
+        },
+        "text": "=:sos: Urgent welfare case {{ $('Tokenise + redact').item.json.case_ref }} (district {{ $('Tokenise + redact').item.json.district }}). Officer to call back today.",
+        "otherOptions": {}
+      },
+      "id": "ce181dcc-8228-5e3b-aced-63df98179024",
+      "name": "Slack: #grm-urgent (welfare)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        2020,
+        -200
+      ],
+      "webhookId": "bd709651-266a-51be-aba5-a149f4d005cc"
+    },
+    {
+      "parameters": {
+        "content": "### A. Payment not received\nLedger lookup by token. Failed or returned payments are re-issued only after maker (district officer) and checker (payments supervisor) approve.",
+        "width": 520,
+        "height": 140,
+        "color": 4
+      },
+      "id": "5bfe33eb-b2da-566e-8169-dd5b55f70dc4",
+      "name": "Lane A",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2340,
+        -900
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.REGISTRY_API_URL || 'https://registry.example.gov/api' }}/beneficiaries/{{ $('Tokenise + redact').item.json.beneficiary_token }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "5698dfc5-0c44-5aed-853b-826b86ff2949",
+      "name": "Registry: beneficiary status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2340,
+        -720
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.PAYMENTS_API_URL || 'https://payments.example.gov/api' }}/payments",
+        "options": {
+          "timeout": 20000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "beneficiary",
+              "value": "={{ $('Tokenise + redact').item.json.beneficiary_token }}"
+            },
+            {
+              "name": "limit",
+              "value": "3"
+            }
+          ]
+        }
+      },
+      "id": "29c621cc-ed3d-5885-ba69-9e598ab72f17",
+      "name": "Ledger: last 3 payments",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2570,
+        -720
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const p = ($json.payments || [])[0] || {}; const ben = $('Registry: beneficiary status').item.json;\nconst status = !ben.active ? 'not_active' : !p.id ? 'no_record' : p.status;   // paid | pending | failed | returned\nreturn [{ json: { case_ref: $('Tokenise + redact').item.json.case_ref, status, amount: p.amount, cycle: p.cycle, paid_at: p.paid_at, channel: p.channel, reason: p.failure_reason || null,\n  audit: { status } } }];"
+      },
+      "id": "138bab6c-51d5-5a66-97bd-bb18efe90655",
+      "name": "Payment status (rules)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2800,
+        -720
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1ce1f1ea-3a85-5973-a6b2-dee94b67af55",
+              "leftValue": "={{ ['failed','returned'].includes($json.status) }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1747b170-4ca1-525b-a3b3-6b988592d8bb",
+      "name": "Failed or returned?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3030,
+        -720
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#grm-district-officers",
+          "mode": "name"
+        },
+        "message": "=*Re-issue request* {{ $json.case_ref }}: cycle {{ $json.cycle }}, PKR {{ $json.amount }}, reason {{ $json.reason }}. Beneficiary token {{ $('Tokenise + redact').item.json.beneficiary_token.slice(0,8) }}\u2026",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Approve",
+            "disapproveLabel": "Reject"
+          }
+        },
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeAmount": 8.0,
+              "resumeUnit": "hours"
+            }
+          }
+        }
+      },
+      "id": "98db246e-d1d9-525f-b2b6-892d3c30f238",
+      "name": "Re-issue payment (maker)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        3260,
+        -860
+      ],
+      "webhookId": "3007cf7d-2737-536e-b2cf-2ca7ae02b7ca"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0578a851-1e36-5b53-84ec-2348b0ec6244",
+              "leftValue": "={{ $json.data?.approved === true }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "5b7a2018-22c7-5aab-a4c1-8976dcef9c03",
+      "name": "Re-issue payment (maker): approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3490,
+        -860
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#grm-payments",
+          "mode": "name"
+        },
+        "message": "=*Second approval needed* (maker approved).\n*Re-issue request* {{ $json.case_ref }}: cycle {{ $json.cycle }}, PKR {{ $json.amount }}, reason {{ $json.reason }}. Beneficiary token {{ $('Tokenise + redact').item.json.beneficiary_token.slice(0,8) }}\u2026",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Approve",
+            "disapproveLabel": "Reject"
+          }
+        },
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeAmount": 8.0,
+              "resumeUnit": "hours"
+            }
+          }
+        }
+      },
+      "id": "8a78fb95-53d5-5eb0-897b-6ad1dc51355c",
+      "name": "Re-issue payment (checker)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        3720,
+        -860
+      ],
+      "webhookId": "722dcc59-40e7-5fd6-9ee3-3cc88d88b58d"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "9c05386a-4e08-5155-992f-84db98890d9c",
+              "leftValue": "={{ $json.data?.approved === true }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "559ea6c6-f450-5059-ba84-7262545e4a54",
+      "name": "Re-issue payment (checker): approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3950,
+        -860
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.PAYMENTS_API_URL || 'https://payments.example.gov/api' }}/reissues",
+        "options": {
+          "timeout": 20000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ case_ref: $('Payment status (rules)').item.json.case_ref, cycle: $('Payment status (rules)').item.json.cycle, approvals: ['district-officer','payments-supervisor'] }) }}"
+      },
+      "id": "44051e47-0ccc-5eb2-af85-196ed7fc35c4",
+      "name": "Payments: queue re-issue",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        4180,
+        -960
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f8b528d3-7cf2-5920-a178-d37a7a9f942b",
+              "name": "template",
+              "value": "reissue_queued",
+              "type": "string"
+            },
+            {
+              "id": "aa62438f-ea74-5293-aa66-770101323aad",
+              "name": "case_ref",
+              "value": "={{ $('Payment status (rules)').item.json.case_ref }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "8fe437dd-73f6-5d7c-beb8-58cbab0e9f8f",
+      "name": "Reply: re-issue queued",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4410,
+        -960
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "828671fb-8799-5d96-8018-a86299d629cf",
+              "name": "template",
+              "value": "officer_followup",
+              "type": "string"
+            },
+            {
+              "id": "dfba8814-5742-5809-a688-a03b216d1f30",
+              "name": "case_ref",
+              "value": "={{ $('Payment status (rules)').item.json.case_ref }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "c4591878-06e6-5aa5-b0e9-0f65e2dbfe81",
+      "name": "Reply: officer will call",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4410,
+        -780
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2749c018-d4f9-5094-8c37-c7cafc0439e3",
+              "name": "template",
+              "value": "={{ 'status_' + $json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "0eeec1a1-40b0-5f7a-acc4-f2b4e3fd3d1d",
+              "name": "case_ref",
+              "value": "={{ $json.case_ref }}",
+              "type": "string"
+            },
+            {
+              "id": "e877ff10-6249-5cad-a581-a3f1801becab",
+              "name": "amount",
+              "value": "={{ $json.amount }}",
+              "type": "string"
+            },
+            {
+              "id": "29e05b8e-b80f-54d9-9675-23ffe1e2c5fc",
+              "name": "paid_at",
+              "value": "={{ $json.paid_at }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "58b9143d-eb07-593f-beb2-a3a356f6982e",
+      "name": "Reply: payment status",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3260,
+        -580
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### B. Biometric failure\nCheck verification attempts; offer an alternative verification appointment (never a cancellation).",
+        "width": 520,
+        "height": 110,
+        "color": 5
+      },
+      "id": "997e6a0f-1fb1-5da3-b201-dc5ca6caf23d",
+      "name": "Lane B",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2340,
+        -460
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.BIOMETRIC_API_URL || 'https://idverify.example.gov/api' }}/attempts/{{ $('Tokenise + redact').item.json.beneficiary_token }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "0c1a76b1-98eb-5f60-87b8-dbfeff94ce18",
+      "name": "ID verification: attempts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2340,
+        -320
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CASE_API_URL || 'https://grm.example.gov/api' }}/appointments",
+        "options": {
+          "timeout": 20000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ case_ref: $('Tokenise + redact').item.json.case_ref, district: $('Tokenise + redact').item.json.district, type: 'alternate_verification' }) }}"
+      },
+      "id": "0f0a120c-9276-5868-a956-a68a825308cd",
+      "name": "Book alternate verification",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2570,
+        -320
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b9ef5bed-a69b-5e34-938c-423aa8e68c03",
+              "name": "template",
+              "value": "appointment_booked",
+              "type": "string"
+            },
+            {
+              "id": "d2268ce9-a503-56b0-9bf6-d01149f5aeb4",
+              "name": "case_ref",
+              "value": "={{ $('Tokenise + redact').item.json.case_ref }}",
+              "type": "string"
+            },
+            {
+              "id": "58663a0b-9373-522d-b0c2-a4da146cb124",
+              "name": "when",
+              "value": "={{ $json.slot }}",
+              "type": "string"
+            },
+            {
+              "id": "2993c7af-16cd-51fd-a2d1-e49490d6fcdf",
+              "name": "where",
+              "value": "={{ $json.location }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "c9a83fb9-f081-516c-b2ca-13fa626f8f7a",
+      "name": "Reply: appointment",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2800,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### C. Unauthorised deduction (fraud)\nConfidential: case to the fraud unit with the evidence; complainant identity stays in the case system. Investigation opens after the fraud lead approves.",
+        "width": 560,
+        "height": 130,
+        "color": 3
+      },
+      "id": "e3ffe679-a381-5a1b-bed9-d48d40795786",
+      "name": "Lane C",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2340,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "text": "={{ $('Translate + summarise (Claude Haiku)').item.json.output.english }}",
+        "schemaType": "fromJson",
+        "jsonSchemaExample": "{\n  \"amount_taken\": 2000,\n  \"who\": \"payment agent at retail outlet\",\n  \"where\": \"Tehsil market\",\n  \"when\": \"last instalment\",\n  \"others_affected\": true\n}",
+        "options": {
+          "systemPromptTemplate": "Extract the details of an alleged deduction from a cash-transfer payment. Only what is stated; leave unknown fields empty."
+        }
+      },
+      "id": "f9990cb9-95db-5a0c-bd22-84d733df7c75",
+      "name": "Extract fraud details",
+      "type": "@n8n/n8n-nodes-langchain.informationExtractor",
+      "typeVersion": 1.2,
+      "position": [
+        2340,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-opus-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 4096
+        }
+      },
+      "id": "24950ecf-b39b-54a2-99b3-ee6274cb98bf",
+      "name": "Claude Opus (fraud)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        2340,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#grm-fraud-unit",
+          "mode": "name"
+        },
+        "message": "=*Alleged deduction* {{ $('Tokenise + redact').item.json.case_ref }} (district {{ $('Tokenise + redact').item.json.district }}): PKR {{ $json.output.amount_taken }} by {{ $json.output.who }}. Open investigation?",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Approve",
+            "disapproveLabel": "Reject"
+          }
+        },
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeAmount": 24,
+              "resumeUnit": "hours"
+            }
+          }
+        }
+      },
+      "id": "a0d6c2ba-1648-5eb2-b241-b8390b485898",
+      "name": "Gate: fraud lead opens investigation",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        2570,
+        40
+      ],
+      "webhookId": "fa8b2793-7280-5cd9-ac45-dcd8a2229e88"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7fb00cfd-2a16-5537-a31f-ab6a4459d2b8",
+              "leftValue": "={{ $json.data?.approved === true }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8804fe41-8da3-523e-912e-69082fcb7ee6",
+      "name": "Gate: fraud lead opens investigation: approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2800,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CASE_API_URL || 'https://grm.example.gov/api' }}/investigations",
+        "options": {
+          "timeout": 20000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ case_ref: $('Tokenise + redact').item.json.case_ref, details: $('Extract fraud details').item.json.output, confidential: true }) }}"
+      },
+      "id": "9e429c3c-5cca-5743-b71b-4a7a9a27588d",
+      "name": "CMS: open investigation",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        3030,
+        -20
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "252356cb-bd25-5499-8d93-90c413b2d5a3",
+              "name": "template",
+              "value": "fraud_registered",
+              "type": "string"
+            },
+            {
+              "id": "15dd5c93-e929-53fd-95f2-ea8a55bfe949",
+              "name": "case_ref",
+              "value": "={{ $('Tokenise + redact').item.json.case_ref }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "49e0bced-49b0-563d-9829-7bd91f75f49c",
+      "name": "Reply: complaint registered",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3260,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### D. Eligibility dispute\nAI only summarises. An eligibility officer decides whether to schedule a re-survey; nobody is removed or added automatically.",
+        "width": 540,
+        "height": 120,
+        "color": 6
+      },
+      "id": "63f3b5ab-7b79-5de9-a437-bb931fb51329",
+      "name": "Lane D",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2340,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.REGISTRY_API_URL || 'https://registry.example.gov/api' }}/beneficiaries/{{ $('Tokenise + redact').item.json.beneficiary_token }}/assessment",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "46d4477f-7121-505d-9bc9-f9c10725d644",
+      "name": "Registry: survey + score band",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2340,
+        520
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Summarise this eligibility grievance for an eligibility officer in 5 bullet points: what the person says, survey date, score band versus threshold, household changes mentioned, and what evidence a re-survey would need. Do not recommend a decision.\nGrievance: {{ $('Translate + summarise (Claude Haiku)').item.json.output.english }}\nRecord: {{ JSON.stringify({ survey_date: $json.survey_date, band: $json.score_band, threshold_band: $json.threshold_band }) }}"
+      },
+      "id": "cd70d22b-5dba-5c59-a870-e9de94d159bb",
+      "name": "Summarise for officer",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        2570,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-opus-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 4096
+        }
+      },
+      "id": "500f0cd4-afd4-57ee-a653-cf6214a3e521",
+      "name": "Claude Opus (eligibility)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        2570,
+        740
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#grm-eligibility",
+          "mode": "name"
+        },
+        "message": "=*Eligibility review* {{ $('Tokenise + redact').item.json.case_ref }}\n{{ $json.text }}\nApprove = schedule household re-survey. Reject = explain the current decision (no change).",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Approve",
+            "disapproveLabel": "Reject"
+          }
+        },
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeAmount": 72,
+              "resumeUnit": "hours"
+            }
+          }
+        }
+      },
+      "id": "f6e8da5b-1a3c-5213-b1ef-220c87709906",
+      "name": "Gate: eligibility officer decides re-survey",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        2800,
+        520
+      ],
+      "webhookId": "0eeeb57a-fcbe-5a71-915c-e0d85e493409"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b4eb3d56-4bbe-5abd-88d4-95e2403d3f3a",
+              "leftValue": "={{ $json.data?.approved === true }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d41dd76d-0cd0-5d26-9834-c24607a23caa",
+      "name": "Gate: eligibility officer decides re-survey: approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3030,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.REGISTRY_API_URL || 'https://registry.example.gov/api' }}/resurveys",
+        "options": {
+          "timeout": 20000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ case_ref: $('Tokenise + redact').item.json.case_ref, district: $('Tokenise + redact').item.json.district }) }}"
+      },
+      "id": "9514c1a5-c24b-5456-9136-b0e5863b2f1e",
+      "name": "Registry: schedule re-survey",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        3260,
+        460
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cd5f0ab2-05cd-57a6-aa06-eb3658af67c9",
+              "name": "template",
+              "value": "resurvey_scheduled",
+              "type": "string"
+            },
+            {
+              "id": "2fb01912-69e5-5808-a310-50249048ae22",
+              "name": "case_ref",
+              "value": "={{ $('Tokenise + redact').item.json.case_ref }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "e5de2723-5058-5470-b974-efa65dc60dcb",
+      "name": "Reply: re-survey scheduled",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3490,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "32a588f9-51cc-519a-9526-fa7f82b53607",
+              "name": "template",
+              "value": "officer_followup",
+              "type": "string"
+            },
+            {
+              "id": "eb1e2e00-26d0-5a5d-8a0b-8dc29e5050e9",
+              "name": "case_ref",
+              "value": "={{ $('Tokenise + redact').item.json.case_ref }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "504a23ad-3139-53fc-82a6-cf4a88eccbfe",
+      "name": "Reply: decision explained by officer",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3490,
+        620
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### E. Data update\nClaude extracts the requested change; two officers approve before the registry is written.",
+        "width": 500,
+        "height": 110,
+        "color": 2
+      },
+      "id": "006bbb64-1c63-5b80-ac16-a22b2dbde511",
+      "name": "Lane E",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2340,
+        880
+      ]
+    },
+    {
+      "parameters": {
+        "text": "={{ $('Translate + summarise (Claude Haiku)').item.json.output.english }}",
+        "schemaType": "fromJson",
+        "jsonSchemaExample": "{\n  \"field\": \"mobile_number\",\n  \"new_value\": \"[MOBILE]\",\n  \"reason\": \"old SIM lost\"\n}",
+        "options": {
+          "systemPromptTemplate": "Extract the single data change requested. field is one of mobile_number, address, nominee, family_member_add, family_member_remove, other. Never invent values; values may be redacted placeholders."
+        }
+      },
+      "id": "5c5d185e-3420-5f15-966d-adaf4d16e823",
+      "name": "Extract requested change",
+      "type": "@n8n/n8n-nodes-langchain.informationExtractor",
+      "typeVersion": 1.2,
+      "position": [
+        2340,
+        1020
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-opus-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 4096
+        }
+      },
+      "id": "11e4ab0f-669d-5da1-9419-1b450f48e496",
+      "name": "Claude Opus (data change)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        2340,
+        1240
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#grm-district-officers",
+          "mode": "name"
+        },
+        "message": "=*Record change* {{ $('Tokenise + redact').item.json.case_ref }}: {{ $json.output.field }} (reason: {{ $json.output.reason }}). Verify with the beneficiary in person or by call-back before approving.",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Approve",
+            "disapproveLabel": "Reject"
+          }
+        },
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeAmount": 72,
+              "resumeUnit": "hours"
+            }
+          }
+        }
+      },
+      "id": "3d7b77bf-2637-5d1a-9a1e-21551f4f3557",
+      "name": "Record change (maker)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        2570,
+        1020
+      ],
+      "webhookId": "cbb02bd5-83dc-53a8-98d5-28f01b14e987"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4d88e928-d47c-501d-b523-74938fd019e4",
+              "leftValue": "={{ $json.data?.approved === true }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "317c63e2-49a9-589b-91e5-dca165666533",
+      "name": "Record change (maker): approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2800,
+        1020
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#grm-registry-supervisors",
+          "mode": "name"
+        },
+        "message": "=*Second approval needed* (maker approved).\n*Record change* {{ $('Tokenise + redact').item.json.case_ref }}: {{ $json.output.field }} (reason: {{ $json.output.reason }}). Verify with the beneficiary in person or by call-back before approving.",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Approve",
+            "disapproveLabel": "Reject"
+          }
+        },
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeAmount": 72,
+              "resumeUnit": "hours"
+            }
+          }
+        }
+      },
+      "id": "4381b0b1-cfdf-5db5-89cb-c60e0f25a4c8",
+      "name": "Record change (checker)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        3030,
+        1020
+      ],
+      "webhookId": "24390a90-77a4-5226-b280-4ab7b034c685"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3f512b29-bf48-5e94-a8ca-d69dda8bf594",
+              "leftValue": "={{ $json.data?.approved === true }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "09039ee7-b134-5f6e-be44-2d2238d10812",
+      "name": "Record change (checker): approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3260,
+        1020
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $env.REGISTRY_API_URL || 'https://registry.example.gov/api' }}/beneficiaries/{{ $('Tokenise + redact').item.json.beneficiary_token }}",
+        "options": {
+          "timeout": 20000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ change: $('Extract requested change').item.json.output, case_ref: $('Tokenise + redact').item.json.case_ref, approvals: 2 }) }}"
+      },
+      "id": "aa5a0012-88cc-5ea0-9324-5ecf2f8dbcac",
+      "name": "Registry: apply change",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        3490,
+        920
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "12047417-3a20-5da2-873c-aed495e77cf7",
+              "name": "template",
+              "value": "record_updated",
+              "type": "string"
+            },
+            {
+              "id": "520ad120-3b06-5724-8865-78edba2f60f9",
+              "name": "case_ref",
+              "value": "={{ $('Tokenise + redact').item.json.case_ref }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "00aa17b2-7d10-58b1-9b7c-75eac705199f",
+      "name": "Reply: record updated",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3720,
+        920
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CASE_API_URL || 'https://grm.example.gov/api' }}/oversight-cases",
+        "options": {
+          "timeout": 20000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ case_ref: $('Tokenise + redact').item.json.case_ref, district: $('Tokenise + redact').item.json.district, confidential: true }) }}"
+      },
+      "id": "1c45f10e-1dc4-5281-bf3a-7808fcb19692",
+      "name": "CMS: confidential staff case",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2340,
+        1440
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#grm-oversight",
+          "mode": "name"
+        },
+        "text": "=:lock: Confidential staff complaint {{ $('Tokenise + redact').item.json.case_ref }} (district {{ $('Tokenise + redact').item.json.district }}). Details in the case system only.",
+        "otherOptions": {}
+      },
+      "id": "e955bdef-fe94-5347-9e96-0a31431639d5",
+      "name": "Slack: #grm-oversight",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        2570,
+        1440
+      ],
+      "webhookId": "6485a9bb-414c-5fad-9690-3d6d262ae7c6"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "657d685d-4b53-50f7-8b92-6d39542349c3",
+              "name": "template",
+              "value": "complaint_received",
+              "type": "string"
+            },
+            {
+              "id": "66cf3600-9cc2-5400-a0da-eff72098e3a6",
+              "name": "case_ref",
+              "value": "={{ $('Tokenise + redact').item.json.case_ref }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "bd669628-ab12-5df2-b36d-92bf9ec76d09",
+      "name": "Reply: complaint received",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2800,
+        1440
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "51ed02cb-8017-5a31-9529-a4d487975504",
+              "name": "template",
+              "value": "general_info",
+              "type": "string"
+            },
+            {
+              "id": "ed4e774e-3be2-5b2c-9ee3-ff4eca4ce179",
+              "name": "case_ref",
+              "value": "={{ $('Tokenise + redact').item.json.case_ref }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "b417ac30-d19a-5962-ade5-0431b4f70630",
+      "name": "Reply: information",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2340,
+        1620
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "ff74a66e-b6e6-5255-8314-96eda867f98f",
+      "name": "Collect replies",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        4640,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "SPGBeneficiaryMsg"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "41e6a6c9-379f-56dc-a0ac-94c61c010e26",
+      "name": "Run: send beneficiary message",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        4860,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO audit_log (case_ref, stage, actor, detail, created_at) VALUES ($1, $2, $3, $4::jsonb, now())",
+        "options": {
+          "queryReplacement": "={{ [$json.case_ref || $json.incident_id || $json.message_hash, 'grievance_routed', 'automation', JSON.stringify($json.audit || {})] }}"
+        }
+      },
+      "id": "ec054d97-8237-597a-b20f-e3bce3f1d0a4",
+      "name": "Audit: grievance routed",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        5080,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Claude Haiku (translate)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Translate + summarise (Claude Haiku)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude Haiku (router)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Classify grievance",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Re-issue payment (maker)": {
+      "main": [
+        [
+          {
+            "node": "Re-issue payment (maker): approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Re-issue payment (checker)": {
+      "main": [
+        [
+          {
+            "node": "Re-issue payment (checker): approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Re-issue payment (maker): approved?": {
+      "main": [
+        [
+          {
+            "node": "Re-issue payment (checker)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: officer will call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude Opus (fraud)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Extract fraud details",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gate: fraud lead opens investigation": {
+      "main": [
+        [
+          {
+            "node": "Gate: fraud lead opens investigation: approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude Opus (eligibility)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Summarise for officer",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gate: eligibility officer decides re-survey": {
+      "main": [
+        [
+          {
+            "node": "Gate: eligibility officer decides re-survey: approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude Opus (data change)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Extract requested change",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record change (maker)": {
+      "main": [
+        [
+          {
+            "node": "Record change (maker): approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record change (checker)": {
+      "main": [
+        [
+          {
+            "node": "Record change (checker): approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record change (maker): approved?": {
+      "main": [
+        [
+          {
+            "node": "Record change (checker)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: decision explained by officer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SMS short code": {
+      "main": [
+        [
+          {
+            "node": "Normalise SMS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp": {
+      "main": [
+        [
+          {
+            "node": "Normalise WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Web portal": {
+      "main": [
+        [
+          {
+            "node": "Normalise portal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Field-office tablets (15 min)": {
+      "main": [
+        [
+          {
+            "node": "Field app: new forms",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Field app: new forms": {
+      "main": [
+        [
+          {
+            "node": "Normalise field form",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalise SMS": {
+      "main": [
+        [
+          {
+            "node": "Merge channels",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalise WhatsApp": {
+      "main": [
+        [
+          {
+            "node": "Merge channels",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Normalise portal": {
+      "main": [
+        [
+          {
+            "node": "Merge channels",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Normalise field form": {
+      "main": [
+        [
+          {
+            "node": "Merge channels",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "Merge channels": {
+      "main": [
+        [
+          {
+            "node": "Kill switch: GRM paused?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kill switch: GRM paused?": {
+      "main": [
+        [
+          {
+            "node": "Slack: manual intake",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tokenise + redact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tokenise + redact": {
+      "main": [
+        [
+          {
+            "node": "Injection suspected?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Injection suspected?": {
+      "main": [
+        [
+          {
+            "node": "Slack: quarantined",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "CMS: register case",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CMS: register case": {
+      "main": [
+        [
+          {
+            "node": "Translate + summarise (Claude Haiku)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Translate + summarise (Claude Haiku)": {
+      "main": [
+        [
+          {
+            "node": "Urgent welfare risk?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Classify grievance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Urgent welfare risk?": {
+      "main": [
+        [
+          {
+            "node": "Slack: #grm-urgent (welfare)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify grievance": {
+      "main": [
+        [
+          {
+            "node": "Registry: beneficiary status",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "ID verification: attempts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract fraud details",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Registry: survey + score band",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract requested change",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "CMS: confidential staff case",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: information",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registry: beneficiary status": {
+      "main": [
+        [
+          {
+            "node": "Ledger: last 3 payments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ledger: last 3 payments": {
+      "main": [
+        [
+          {
+            "node": "Payment status (rules)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Payment status (rules)": {
+      "main": [
+        [
+          {
+            "node": "Failed or returned?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Failed or returned?": {
+      "main": [
+        [
+          {
+            "node": "Re-issue payment (maker)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: payment status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Re-issue payment (checker): approved?": {
+      "main": [
+        [
+          {
+            "node": "Payments: queue re-issue",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: officer will call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Payments: queue re-issue": {
+      "main": [
+        [
+          {
+            "node": "Reply: re-issue queued",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ID verification: attempts": {
+      "main": [
+        [
+          {
+            "node": "Book alternate verification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Book alternate verification": {
+      "main": [
+        [
+          {
+            "node": "Reply: appointment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract fraud details": {
+      "main": [
+        [
+          {
+            "node": "Gate: fraud lead opens investigation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gate: fraud lead opens investigation: approved?": {
+      "main": [
+        [
+          {
+            "node": "CMS: open investigation",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: complaint registered",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CMS: open investigation": {
+      "main": [
+        [
+          {
+            "node": "Reply: complaint registered",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registry: survey + score band": {
+      "main": [
+        [
+          {
+            "node": "Summarise for officer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarise for officer": {
+      "main": [
+        [
+          {
+            "node": "Gate: eligibility officer decides re-survey",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gate: eligibility officer decides re-survey: approved?": {
+      "main": [
+        [
+          {
+            "node": "Registry: schedule re-survey",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: decision explained by officer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registry: schedule re-survey": {
+      "main": [
+        [
+          {
+            "node": "Reply: re-survey scheduled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract requested change": {
+      "main": [
+        [
+          {
+            "node": "Record change (maker)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record change (checker): approved?": {
+      "main": [
+        [
+          {
+            "node": "Registry: apply change",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: decision explained by officer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registry: apply change": {
+      "main": [
+        [
+          {
+            "node": "Reply: record updated",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CMS: confidential staff case": {
+      "main": [
+        [
+          {
+            "node": "Slack: #grm-oversight",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack: #grm-oversight": {
+      "main": [
+        [
+          {
+            "node": "Reply: complaint received",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: re-issue queued": {
+      "main": [
+        [
+          {
+            "node": "Collect replies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: officer will call": {
+      "main": [
+        [
+          {
+            "node": "Collect replies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: payment status": {
+      "main": [
+        [
+          {
+            "node": "Collect replies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: appointment": {
+      "main": [
+        [
+          {
+            "node": "Collect replies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: complaint registered": {
+      "main": [
+        [
+          {
+            "node": "Collect replies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: re-survey scheduled": {
+      "main": [
+        [
+          {
+            "node": "Collect replies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: decision explained by officer": {
+      "main": [
+        [
+          {
+            "node": "Collect replies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: record updated": {
+      "main": [
+        [
+          {
+            "node": "Collect replies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: complaint received": {
+      "main": [
+        [
+          {
+            "node": "Collect replies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: information": {
+      "main": [
+        [
+          {
+            "node": "Collect replies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect replies": {
+      "main": [
+        [
+          {
+            "node": "Run: send beneficiary message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run: send beneficiary message": {
+      "main": [
+        [
+          {
+            "node": "Audit: grievance routed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "SPGErrorHandler01"
+  },
+  "pinData": {},
+  "tags": [
+    {
+      "name": "Social Protection GRM Autopilot"
+    }
+  ]
+}

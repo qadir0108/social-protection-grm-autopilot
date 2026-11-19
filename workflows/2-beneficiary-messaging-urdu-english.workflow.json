@@ -1,0 +1,305 @@
+{
+  "id": "SPGBeneficiaryMsg",
+  "name": "Social Protection GRM: 2 Beneficiary Messaging (Urdu / English)",
+  "active": false,
+  "versionId": "db2435e0-97e8-538c-a0d7-45accb353c82",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Beneficiary messaging\nOnly pre-approved templates (Urdu first, English fallback) reach beneficiaries: short, plain-language, with the case reference and a helpline. Free text never goes out. During shadow mode every message is approved by the GRM desk.",
+        "width": 720,
+        "height": 170
+      },
+      "id": "16b3d43f-4ddf-5095-86bf-56fe2c72d68c",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        -460
+      ]
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "e87a9da5-73c7-559c-ba15-5681fc66674a",
+      "name": "When called",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Approved templates only; {placeholders} filled from case data. Urdu first.\nconst T = {\n  status_paid: { ur: '\u0622\u067e \u06a9\u06cc \u0642\u0633\u0637 {amount} \u0631\u0648\u067e\u06d2 {paid_at} \u06a9\u0648 \u0627\u062f\u0627 \u06c1\u0648 \u0686\u06a9\u06cc \u06c1\u06d2\u06d4 \u062d\u0648\u0627\u0644\u06c1: {case_ref}\u06d4 \u0645\u062f\u062f: 0800-XXXXX', en: 'Your instalment of PKR {amount} was paid on {paid_at}. Ref {case_ref}. Help: 0800-XXXXX' },\n  status_pending: { ur: '\u0622\u067e \u06a9\u06cc \u0642\u0633\u0637 \u0632\u06cc\u0631\u0650 \u0639\u0645\u0644 \u06c1\u06d2\u06d4 \u062d\u0648\u0627\u0644\u06c1: {case_ref}', en: 'Your instalment is being processed. Ref {case_ref}.' },\n  reissue_queued: { ur: '\u0622\u067e \u06a9\u06cc \u0631\u0642\u0645 \u062f\u0648\u0628\u0627\u0631\u06c1 \u062c\u0627\u0631\u06cc \u06a9\u06cc \u062c\u0627 \u0631\u06c1\u06cc \u06c1\u06d2\u06d4 \u062d\u0648\u0627\u0644\u06c1: {case_ref}', en: 'Your payment is being re-issued. Ref {case_ref}.' },\n  appointment_booked: { ur: '\u062a\u0635\u062f\u06cc\u0642 \u06a9\u06d2 \u0644\u06cc\u06d2 {when} \u06a9\u0648 {where} \u062a\u0634\u0631\u06cc\u0641 \u0644\u0627\u0626\u06cc\u06ba\u06d4 \u062d\u0648\u0627\u0644\u06c1: {case_ref}', en: 'Please visit {where} on {when} for verification. Ref {case_ref}.' },\n  fraud_registered: { ur: '\u0622\u067e \u06a9\u06cc \u0634\u06a9\u0627\u06cc\u062a \u062f\u0631\u062c \u06c1\u0648 \u06af\u0626\u06cc \u06c1\u06d2 \u0627\u0648\u0631 \u062e\u0641\u06cc\u06c1 \u0631\u06a9\u06be\u06cc \u062c\u0627\u0626\u06d2 \u06af\u06cc\u06d4 \u06a9\u0633\u06cc \u06a9\u0648 \u0641\u06cc\u0633 \u0646\u06c1 \u062f\u06cc\u06ba\u06d4 \u062d\u0648\u0627\u0644\u06c1: {case_ref}', en: 'Your complaint is registered and kept confidential. Never pay anyone a fee. Ref {case_ref}.' },\n  resurvey_scheduled: { ur: '\u0622\u067e \u06a9\u06d2 \u06af\u06be\u0631\u0627\u0646\u06d2 \u06a9\u0627 \u062f\u0648\u0628\u0627\u0631\u06c1 \u0633\u0631\u0648\u06d2 \u0637\u06d2 \u06a9\u0631 \u062f\u06cc\u0627 \u06af\u06cc\u0627 \u06c1\u06d2\u06d4 \u062d\u0648\u0627\u0644\u06c1: {case_ref}', en: 'A household re-survey has been scheduled. Ref {case_ref}.' },\n  record_updated: { ur: '\u0622\u067e \u06a9\u0627 \u0631\u06cc\u06a9\u0627\u0631\u0688 \u0627\u067e\u0688\u06cc\u0679 \u06c1\u0648 \u06af\u06cc\u0627 \u06c1\u06d2\u06d4 \u062d\u0648\u0627\u0644\u06c1: {case_ref}', en: 'Your record has been updated. Ref {case_ref}.' },\n  officer_followup: { ur: '\u06c1\u0645\u0627\u0631\u0627 \u0627\u0641\u0633\u0631 \u062c\u0644\u062f \u0622\u067e \u0633\u06d2 \u0631\u0627\u0628\u0637\u06c1 \u06a9\u0631\u06d2 \u06af\u0627\u06d4 \u062d\u0648\u0627\u0644\u06c1: {case_ref}', en: 'An officer will contact you soon. Ref {case_ref}.' },\n  complaint_received: { ur: '\u0622\u067e \u06a9\u06cc \u0634\u06a9\u0627\u06cc\u062a \u0645\u0648\u0635\u0648\u0644 \u06c1\u0648 \u06af\u0626\u06cc \u06c1\u06d2 \u0627\u0648\u0631 \u062e\u0641\u06cc\u06c1 \u0631\u06a9\u06be\u06cc \u062c\u0627\u0626\u06d2 \u06af\u06cc\u06d4 \u062d\u0648\u0627\u0644\u06c1: {case_ref}', en: 'Your complaint has been received and will be kept confidential. Ref {case_ref}.' },\n  general_info: { ur: '\u0622\u067e \u06a9\u0627 \u067e\u06cc\u063a\u0627\u0645 \u0645\u0648\u0635\u0648\u0644 \u06c1\u0648 \u06af\u06cc\u0627\u06d4 \u062d\u0648\u0627\u0644\u06c1: {case_ref}\u06d4 \u0645\u062f\u062f: 0800-XXXXX', en: 'We received your message. Ref {case_ref}. Help: 0800-XXXXX' },\n};\nconst j = $json, t = T[j.template] || T.officer_followup;\nconst fill = s => s.replace(/\\{(\\w+)\\}/g, (_, k) => j[k] ?? '');\nreturn [{ json: { ...j, text_ur: fill(t.ur), text_en: fill(t.en), audit: { template: j.template } } }];"
+      },
+      "id": "9d649413-91d3-57e1-a124-f6425eec16dc",
+      "name": "Render template",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        230,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "eddf5ef1-3bba-5d86-8a0a-6df614b3a5fd",
+              "leftValue": "={{ $env.AUTONOMY_BENEFICIARY_MSG === 'auto' }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "894e54c0-0528-52e7-962f-617cf35603fd",
+      "name": "Messaging autonomy = auto?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        460,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#grm-desk",
+          "mode": "name"
+        },
+        "message": "=Message for {{ $json.case_ref }} ({{ $json.template }}):\n>{{ $json.text_ur }}\n>{{ $json.text_en }}",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Approve",
+            "disapproveLabel": "Reject"
+          }
+        },
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeAmount": 4,
+              "resumeUnit": "hours"
+            }
+          }
+        }
+      },
+      "id": "de6438e8-bfb6-5672-a972-8f871512d4e2",
+      "name": "Gate: GRM desk approves message",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        690,
+        160
+      ],
+      "webhookId": "8300fbde-922b-5a90-a47e-420bcc5a8f12"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c6874dcd-ddac-5ac4-b7e8-dc48173126fb",
+              "leftValue": "={{ $json.data?.approved === true }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "2528073d-852c-5d05-b603-87253d74d111",
+      "name": "Gate: GRM desk approves message: approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        920,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SMS_GW_URL || 'https://sms.example.gov/api' }}/send",
+        "options": {
+          "timeout": 20000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ to: $('When called').item.json.reply_contact, text: $('Render template').item.json.text_ur, fallback_text: $('Render template').item.json.text_en, ref: $('Render template').item.json.case_ref }) }}"
+      },
+      "id": "20ef0c7d-8534-5872-87e8-ff4310832765",
+      "name": "SMS / WhatsApp: send",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1150,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#grm-desk",
+          "mode": "name"
+        },
+        "text": "=:telephone_receiver: Message for {{ $('Render template').item.json.case_ref }} not approved; please call the beneficiary.",
+        "otherOptions": {}
+      },
+      "id": "4d5a3956-30ec-581f-ab3e-3ac88822f4e4",
+      "name": "Slack: desk calls beneficiary",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        1150,
+        320
+      ],
+      "webhookId": "06f9679d-cf28-5449-aa44-06b71cd3de3a"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO audit_log (case_ref, stage, actor, detail, created_at) VALUES ($1, $2, $3, $4::jsonb, now())",
+        "options": {
+          "queryReplacement": "={{ [$json.case_ref || $json.incident_id || $json.message_hash, 'beneficiary_message', 'automation', JSON.stringify($json.audit || {})] }}"
+        }
+      },
+      "id": "74dd466e-0ca8-59e1-8f22-239194158d0c",
+      "name": "Audit: message",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1380,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Gate: GRM desk approves message": {
+      "main": [
+        [
+          {
+            "node": "Gate: GRM desk approves message: approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When called": {
+      "main": [
+        [
+          {
+            "node": "Render template",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render template": {
+      "main": [
+        [
+          {
+            "node": "Messaging autonomy = auto?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Messaging autonomy = auto?": {
+      "main": [
+        [
+          {
+            "node": "SMS / WhatsApp: send",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gate: GRM desk approves message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gate: GRM desk approves message: approved?": {
+      "main": [
+        [
+          {
+            "node": "SMS / WhatsApp: send",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Slack: desk calls beneficiary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SMS / WhatsApp: send": {
+      "main": [
+        [
+          {
+            "node": "Audit: message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "SPGErrorHandler01"
+  },
+  "pinData": {},
+  "tags": [
+    {
+      "name": "Social Protection GRM Autopilot"
+    }
+  ]
+}

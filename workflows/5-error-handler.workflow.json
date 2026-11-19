@@ -1,0 +1,123 @@
+{
+  "id": "SPGErrorHandler01",
+  "name": "Social Protection GRM: 5 Error Handler",
+  "active": false,
+  "versionId": "205bf073-83ab-53fe-93be-79313946f11d",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Error handler\nAny failure is posted to #grm-automation with an execution link and audited. Grievances are never dropped: failed intake items are re-queued for manual registration.",
+        "width": 600,
+        "height": 150
+      },
+      "id": "54275fda-e4bf-57fb-adec-09e3c60e7eb3",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        -300
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "bf622729-7e6b-51c5-9ff6-be2c6fefcc59",
+      "name": "On workflow error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const e=$json; return [{json:{workflow:e.workflow?.name,node:e.execution?.lastNodeExecuted,message:(e.execution?.error?.message||'Unknown').slice(0,500),url:e.execution?.url,case_ref:e.execution?.id,audit:{error:e.execution?.error?.message}}}];"
+      },
+      "id": "b028328c-1475-50b2-bdaa-0888cac9559f",
+      "name": "Format alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#grm-automation",
+          "mode": "name"
+        },
+        "text": "=:x: *{{ $json.workflow }}* failed at *{{ $json.node }}*: {{ $json.message }}\nRegister any affected grievance manually.\n<{{ $json.url }}|Open execution>",
+        "otherOptions": {}
+      },
+      "id": "bcc76ca7-f2f3-5bef-bb6d-aa8bc5aa4f81",
+      "name": "Slack: #grm-automation",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        480,
+        -100
+      ],
+      "webhookId": "501eb9db-6fcb-52fd-9f4c-e522fa249436"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO audit_log (case_ref, stage, actor, detail, created_at) VALUES ($1, $2, $3, $4::jsonb, now())",
+        "options": {
+          "queryReplacement": "={{ [$json.case_ref || $json.incident_id || $json.message_hash, 'error', 'automation', JSON.stringify($json.audit || {})] }}"
+        }
+      },
+      "id": "c24677f2-523a-59f5-a820-4511cfa39fe7",
+      "name": "Audit: error",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        480,
+        100
+      ]
+    }
+  ],
+  "connections": {
+    "On workflow error": {
+      "main": [
+        [
+          {
+            "node": "Format alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format alert": {
+      "main": [
+        [
+          {
+            "node": "Slack: #grm-automation",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Audit: error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "tags": [
+    {
+      "name": "Social Protection GRM Autopilot"
+    }
+  ]
+}

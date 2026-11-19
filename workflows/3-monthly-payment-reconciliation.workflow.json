@@ -1,0 +1,494 @@
+{
+  "id": "SPGPaymentRecon01",
+  "name": "Social Protection GRM: 3 Monthly Payment Reconciliation",
+  "active": false,
+  "versionId": "9af5a42b-0a54-56eb-9b79-7bf253d9315e",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Payment reconciliation\nAfter each payment cycle: disbursement instructions are matched to bank and branchless-banking settlements by transaction id and amount. Code finds the exceptions; Claude groups them into explainable patterns; the finance controller signs off the report before it is filed.",
+        "width": 760,
+        "height": 170
+      },
+      "id": "5b9d77ad-a56e-59b3-9ed1-a1ac30feeb61",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        -460
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 2 2 * *"
+            }
+          ]
+        }
+      },
+      "id": "33a731b7-1536-5646-9791-63b5212b9ce7",
+      "name": "Cycle close (monthly, 2nd 02:00)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.PAYMENTS_API_URL || 'https://payments.example.gov/api' }}/cycles/latest/instructions",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "69779cf1-f806-508d-b3d2-1dbacb86cda6",
+      "name": "Payments: disbursement file",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        230,
+        -120
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.PAYMENTS_API_URL || 'https://payments.example.gov/api' }}/cycles/latest/settlements",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "25ce3b51-161f-5ebe-8afb-52737325e6f8",
+      "name": "Partner banks: settlements",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        230,
+        120
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {},
+      "id": "76ac2307-a205-5479-bc76-19149984ec93",
+      "name": "Both datasets",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        460,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const ins = $('Payments: disbursement file').item.json.items || [], set = $('Partner banks: settlements').item.json.items || [];\nconst byTx = new Map(set.map(s => [s.txn_id, s])); const ex = []; let matched = 0, amt = 0;\nfor (const i of ins) { const s = byTx.get(i.txn_id);\n  if (!s) ex.push({ type: 'not_settled', txn_id: i.txn_id, partner: i.partner, district: i.district, amount: i.amount });\n  else if (Math.abs(s.amount - i.amount) > 0) ex.push({ type: 'amount_mismatch', txn_id: i.txn_id, partner: i.partner, district: i.district, expected: i.amount, settled: s.amount });\n  else { matched++; amt += i.amount; } byTx.delete(i.txn_id); }\nfor (const s of byTx.values()) ex.push({ type: 'unexpected_settlement', txn_id: s.txn_id, partner: s.partner, amount: s.amount });\nreturn [{ json: { cycle: $('Payments: disbursement file').item.json.cycle, instructions: ins.length, matched, matched_amount: amt, exceptions: ex, exception_count: ex.length,\n  match_rate: ins.length ? +(100 * matched / ins.length).toFixed(2) : 0 } }];"
+      },
+      "id": "4deca06e-9027-5b4e-8dfa-ee7d386277ea",
+      "name": "Reconcile (exact match)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        690,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "580556a3-48cd-58ba-bc47-fdd57987a5b1",
+              "leftValue": "={{ $json.exception_count > 0 }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ceb2408f-204a-5702-bceb-20101db4d91d",
+      "name": "Exceptions?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        920,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Group these payment reconciliation exceptions into patterns (by partner, district, type), estimate the amount in each, and list likely operational causes to check. Facts only from the data; do not accuse anyone.\n{{ JSON.stringify($json.exceptions.slice(0, 400)) }}"
+      },
+      "id": "f90912d5-7b81-5410-b2a3-7a1a4eac36e0",
+      "name": "Explain exception patterns",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        1150,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-opus-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 4096
+        }
+      },
+      "id": "8966a847-4bc3-5355-857c-68535e75be7f",
+      "name": "Claude Opus (recon)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        1150,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#grm-finance",
+          "mode": "name"
+        },
+        "message": "=*Cycle {{ $('Reconcile (exact match)').item.json.cycle }} reconciliation*: match rate {{ $('Reconcile (exact match)').item.json.match_rate }}%, {{ $('Reconcile (exact match)').item.json.exception_count }} exceptions.\n{{ $json.text }}",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Approve",
+            "disapproveLabel": "Reject"
+          }
+        },
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeAmount": 48,
+              "resumeUnit": "hours"
+            }
+          }
+        }
+      },
+      "id": "9859dc58-6c0a-56ac-bc65-ae4bcc5dce5f",
+      "name": "Gate: finance controller signs off",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        1380,
+        -120
+      ],
+      "webhookId": "c85134fd-a71d-5ebe-a377-7aace7b54881"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1886850f-1f7a-557c-afef-1d7840d316c1",
+              "leftValue": "={{ $json.data?.approved === true }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7ee70599-bfcd-50c6-9305-3b871371ea77",
+      "name": "Gate: finance controller signs off: approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1610,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.RECON_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Cycles"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      },
+      "id": "03d1473a-0aca-5a77-b967-91ad47b6459f",
+      "name": "Sheets: reconciliation report",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1840,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#grm-finance",
+          "mode": "name"
+        },
+        "text": "=:pencil2: Reconciliation report returned for review.",
+        "otherOptions": {}
+      },
+      "id": "8e6b7c1a-e3a9-5b2b-ab20-42b02acbb605",
+      "name": "Slack: recon returned",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        1840,
+        -20
+      ],
+      "webhookId": "13ae1f55-0a88-5aed-981d-e3aca5fcbb4f"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#grm-finance",
+          "mode": "name"
+        },
+        "text": "=:white_check_mark: Cycle {{ $json.cycle }} fully reconciled ({{ $json.matched }} payments).",
+        "otherOptions": {}
+      },
+      "id": "17a033f7-533d-598d-900a-f0aaa9af547f",
+      "name": "Slack: clean cycle",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        1150,
+        260
+      ],
+      "webhookId": "9e32ff12-1086-564b-a471-9f1c57127c7c"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO audit_log (case_ref, stage, actor, detail, created_at) VALUES ($1, $2, $3, $4::jsonb, now())",
+        "options": {
+          "queryReplacement": "={{ [$json.case_ref || $json.incident_id || $json.message_hash, 'reconciliation', 'automation', JSON.stringify($json.audit || {})] }}"
+        }
+      },
+      "id": "ebaa0e76-08d1-5b3f-88a6-fbf80fdd96bd",
+      "name": "Audit: reconciliation",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2060,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Claude Opus (recon)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Explain exception patterns",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gate: finance controller signs off": {
+      "main": [
+        [
+          {
+            "node": "Gate: finance controller signs off: approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cycle close (monthly, 2nd 02:00)": {
+      "main": [
+        [
+          {
+            "node": "Payments: disbursement file",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Partner banks: settlements",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Payments: disbursement file": {
+      "main": [
+        [
+          {
+            "node": "Both datasets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Partner banks: settlements": {
+      "main": [
+        [
+          {
+            "node": "Both datasets",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Both datasets": {
+      "main": [
+        [
+          {
+            "node": "Reconcile (exact match)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reconcile (exact match)": {
+      "main": [
+        [
+          {
+            "node": "Exceptions?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Exceptions?": {
+      "main": [
+        [
+          {
+            "node": "Explain exception patterns",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Slack: clean cycle",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Explain exception patterns": {
+      "main": [
+        [
+          {
+            "node": "Gate: finance controller signs off",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gate: finance controller signs off: approved?": {
+      "main": [
+        [
+          {
+            "node": "Sheets: reconciliation report",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Slack: recon returned",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sheets: reconciliation report": {
+      "main": [
+        [
+          {
+            "node": "Audit: reconciliation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack: clean cycle": {
+      "main": [
+        [
+          {
+            "node": "Audit: reconciliation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "SPGErrorHandler01"
+  },
+  "pinData": {},
+  "tags": [
+    {
+      "name": "Social Protection GRM Autopilot"
+    }
+  ]
+}

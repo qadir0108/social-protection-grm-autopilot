@@ -1,0 +1,463 @@
+{
+  "id": "SPGDonorReporting",
+  "name": "Social Protection GRM: 4 Donor Results Reporting (DLIs)",
+  "active": false,
+  "versionId": "ee8ae5ac-d222-5011-9a3d-ff49e829e03f",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Donor results reporting\nQuarterly results for the financing partner (for example World Bank disbursement-linked indicators): grievances resolved within the service standard, payment success rate, share of women beneficiaries paid, digital payment share. Numbers come from SQL; Claude drafts the narrative; the M&E lead approves before anything is sent.",
+        "width": 780,
+        "height": 180
+      },
+      "id": "6406bbe3-fb31-5797-ae07-bffc7f9ea61e",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        -460
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 6 5 1,4,7,10 *"
+            }
+          ]
+        }
+      },
+      "id": "dcc9484a-0aa2-59c0-99b7-b132b16c4492",
+      "name": "Quarter end (+5 days)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT count(*) FILTER (WHERE resolved_at - created_at <= interval '15 days') * 100.0 / NULLIF(count(*),0) AS pct_resolved_15d, count(*) AS grievances, count(*) FILTER (WHERE category = 'unauthorised_deduction') AS fraud_reports FROM cases WHERE created_at >= date_trunc('quarter', now()) - interval '3 months' AND created_at < date_trunc('quarter', now())",
+        "options": {}
+      },
+      "id": "313d9399-b221-534e-9533-5b60e229744c",
+      "name": "GRM indicators",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        230,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT sum(paid)*100.0/NULLIF(sum(due),0) AS payment_success_pct, sum(paid) FILTER (WHERE gender='F')*100.0/NULLIF(sum(paid),0) AS pct_paid_to_women, sum(paid) FILTER (WHERE channel <> 'cash')*100.0/NULLIF(sum(paid),0) AS digital_share_pct FROM payment_cycle_summary WHERE cycle_end >= date_trunc('quarter', now()) - interval '3 months' AND cycle_end < date_trunc('quarter', now())",
+        "options": {}
+      },
+      "id": "f6bc2454-807d-5393-a8b4-234f8fa73857",
+      "name": "Payment indicators",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        230,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT district, count(*) AS grievances, avg(extract(day FROM resolved_at - created_at)) AS avg_days FROM cases WHERE created_at >= date_trunc('quarter', now()) - interval '3 months' GROUP BY district ORDER BY grievances DESC LIMIT 20",
+        "options": {}
+      },
+      "id": "22059f43-e29f-53d5-b725-22af664dce88",
+      "name": "District breakdown",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        230,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "numberInputs": 3
+      },
+      "id": "945590a7-8df7-5195-9de2-1eb853e50d5a",
+      "name": "Combine",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        460,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "data",
+        "options": {}
+      },
+      "id": "733c3a73-2e0f-5505-b561-2272561d91c7",
+      "name": "Bundle",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        690,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Draft the quarterly results section for a social protection programme's report to its financing partner: indicator table, progress against targets (targets: grievances resolved within 15 days \u2265 85%, payment success \u2265 98%), equity (women paid), and district outliers with actions. Use only these numbers; mark any missing value as 'not available'.\n{{ JSON.stringify($json.data) }}"
+      },
+      "id": "cc05459d-14ff-514f-8784-d3de7dd92f75",
+      "name": "Draft results narrative",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        920,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-opus-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 4096
+        }
+      },
+      "id": "6f4ffeb6-22d6-5c79-ada8-36f7fa11fdc4",
+      "name": "Claude Opus (reporting)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        920,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#grm-me",
+          "mode": "name"
+        },
+        "message": "=*Quarterly results draft* ready for review (numbers from SQL, narrative by Claude).",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Approve",
+            "disapproveLabel": "Reject"
+          }
+        },
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeAmount": 72,
+              "resumeUnit": "hours"
+            }
+          }
+        }
+      },
+      "id": "36c6de79-9e84-53b1-8bdb-154bcfa2afc0",
+      "name": "Gate: M&E lead approves report",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        1150,
+        0
+      ],
+      "webhookId": "273268cf-9977-5567-9168-091557bdd2c1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "9988ae9b-fafc-5f1c-b432-3578638205e7",
+              "leftValue": "={{ $json.data?.approved === true }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "10fa689d-5fc0-51c0-8496-427c7ec7bf04",
+      "name": "Gate: M&E lead approves report: approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1380,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "name": "=GRM-results-{{ $now.toFormat('yyyy-QQ') }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.REPORTS_FOLDER_ID || 'root' }}"
+        },
+        "options": {}
+      },
+      "id": "33925a33-9171-50f4-80fc-ea15466d0575",
+      "name": "Drive: file report",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1610,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $env.PROGRAMME_DIRECTOR_EMAIL }}",
+        "subject": "=Quarterly results report (approved by M&E)",
+        "emailType": "text",
+        "message": "=The approved quarterly results report is filed: {{ $json.webViewLink }}. Forward to the financing partner after your review.",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "e0ba3659-ad41-58d5-b8f7-a39151e70bb5",
+      "name": "Email: programme director",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1840,
+        -100
+      ],
+      "webhookId": "e8374670-cf7b-5c68-9469-9452aa1c46d5"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#grm-me",
+          "mode": "name"
+        },
+        "text": "=:pencil2: Results draft returned for edits.",
+        "otherOptions": {}
+      },
+      "id": "b569000c-107f-5577-88f8-686ddaf0d150",
+      "name": "Slack: report returned",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        1610,
+        120
+      ],
+      "webhookId": "d1d25851-9ef7-5f96-95c5-622a2e3abae7"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO audit_log (case_ref, stage, actor, detail, created_at) VALUES ($1, $2, $3, $4::jsonb, now())",
+        "options": {
+          "queryReplacement": "={{ [$json.case_ref || $json.incident_id || $json.message_hash, 'donor_report', 'automation', JSON.stringify($json.audit || {})] }}"
+        }
+      },
+      "id": "bc86e6b6-e4a6-58bb-95ba-1b1ac1641e49",
+      "name": "Audit: donor report",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2060,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Claude Opus (reporting)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Draft results narrative",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gate: M&E lead approves report": {
+      "main": [
+        [
+          {
+            "node": "Gate: M&E lead approves report: approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Quarter end (+5 days)": {
+      "main": [
+        [
+          {
+            "node": "GRM indicators",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Payment indicators",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "District breakdown",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GRM indicators": {
+      "main": [
+        [
+          {
+            "node": "Combine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Payment indicators": {
+      "main": [
+        [
+          {
+            "node": "Combine",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "District breakdown": {
+      "main": [
+        [
+          {
+            "node": "Combine",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Combine": {
+      "main": [
+        [
+          {
+            "node": "Bundle",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bundle": {
+      "main": [
+        [
+          {
+            "node": "Draft results narrative",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft results narrative": {
+      "main": [
+        [
+          {
+            "node": "Gate: M&E lead approves report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gate: M&E lead approves report: approved?": {
+      "main": [
+        [
+          {
+            "node": "Drive: file report",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Slack: report returned",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Drive: file report": {
+      "main": [
+        [
+          {
+            "node": "Email: programme director",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email: programme director": {
+      "main": [
+        [
+          {
+            "node": "Audit: donor report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "SPGErrorHandler01"
+  },
+  "pinData": {},
+  "tags": [
+    {
+      "name": "Social Protection GRM Autopilot"
+    }
+  ]
+}

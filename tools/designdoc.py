@@ -1,0 +1,134 @@
+"""Design document builder shared by the automation projects (HTML -> PDF via headless Chrome).
+
+Everything countable (nodes, AI steps, gates, gate register, inventory) is read from the workflow JSON,
+so the PDF cannot drift from what n8n imports. Narrative comes from the project's build_doc.py.
+"""
+
+from __future__ import annotations
+
+import html
+import json
+import os
+import re
+import subprocess
+from pathlib import Path
+
+from archdiagrams import CHROME, classify, real, short
+
+LC = "@n8n/n8n-nodes-langchain."
+FRIENDLY = {
+    "webhook": "Webhook", "gmailTrigger": "Gmail trigger", "scheduleTrigger": "Schedule trigger", "executeWorkflowTrigger": "Sub-workflow trigger",
+    "errorTrigger": "Error trigger", "manualTrigger": "Manual trigger", "set": "Edit fields", "merge": "Merge", "code": "Code (JS)",
+    "postgres": "Postgres", "httpRequest": "HTTP request", "if": "IF", "switch": "Switch", "slack": "Slack", "gmail": "Gmail",
+    "googleDrive": "Google Drive", "googleSheets": "Google Sheets", "aggregate": "Aggregate", "splitOut": "Split out", "wait": "Wait",
+    "executeWorkflow": "Execute sub-workflow", "respondToWebhook": "Respond to webhook", "noOp": "No-op", "splitInBatches": "Loop over items",
+    "extractFromFile": "Extract from file", "lmChatAnthropic": "AI model: Claude", "agent": "AI agent", "textClassifier": "AI: text classifier",
+    "informationExtractor": "AI: information extractor", "chainLlm": "AI: LLM chain", "sentimentAnalysis": "AI: sentiment",
+    "toolHttpRequest": "AI tool: HTTP", "vectorStoreQdrant": "Vector store: Qdrant", "embeddingsOpenAi": "Embeddings",
+    "memoryPostgresChat": "AI memory: Postgres", "outputParserStructured": "AI: structured output parser", "anthropic": "AI: Claude vision",
+    "documentDefaultDataLoader": "AI: document loader", "textSplitterRecursiveCharacterTextSplitter": "AI: text splitter",
+}
+
+
+def e(s):
+    return html.escape(str(s))
+
+
+def is_gate(n):
+    return n["type"].endswith(".slack") and n["parameters"].get("operation") == "sendAndWait"
+
+
+def gate_rows(flows):
+    rows = []
+    for f in flows:
+        for n in real(f):
+            if not is_gate(n):
+                continue
+            p = n["parameters"]
+            ch = p.get("channelId", {})
+            ch = ch.get("value", "") if isinstance(ch, dict) else ch
+            lim = (p.get("options") or {}).get("limitWaitTime", {})
+            lim = lim.get("values", lim) if isinstance(lim, dict) else {}
+            amt, unit = lim.get("resumeAmount"), lim.get("resumeUnit", "")
+            to = f"{amt:g} {unit}" if isinstance(amt, (int, float)) else "—"
+            role = "maker" if "(maker)" in n["name"] else "checker" if "(checker)" in n["name"] else "approval"
+            rows.append(f"<tr><td>{e(short(f['name']))}</td><td>{e(n['name'].replace('Gate: ', ''))}</td><td><code>{e(ch)}</code></td><td>{role}</td><td>{e(to)}</td></tr>")
+    return "\n".join(rows)
+
+
+def inventory(flows):
+    return "\n".join(f"<tr><td>{e(short(f['name']))}</td><td>{e(n['name'])}</td><td>{e(FRIENDLY.get(n['type'].split('.')[-1], n['type'].split('.')[-1]))}</td></tr>"
+                     for f in flows for n in real(f))
+
+
+def wf_table(flows, triggers):
+    out = []
+    for f in flows:
+        ai = sum(1 for n in real(f) if n["type"].startswith(LC) and not n["type"].endswith(("lmChatAnthropic", "embeddingsOpenAi", "outputParserStructured")))
+        g = sum(1 for n in real(f) if is_gate(n))
+        out.append(f"<tr><td><b>{e(short(f['name']))}</b></td><td>{e(triggers.get(f['id'], ''))}</td><td class=num>{len(real(f))}</td><td class=num>{ai}</td><td class=num>{g}</td><td><code>{e(f['id'])}</code></td></tr>")
+    return "\n".join(out)
+
+
+def build(cfg: dict):
+    """cfg keys: title, kicker, subtitle, out (Path to .html), images (rel dir), wf_paths, slug, systems,
+    sections_before (html), workflows {id: {purpose, steps[], n8n, n8n_caption}}, triggers {id: text},
+    governance (html), sections_after (html), disclaimer (str)"""
+    flows = [json.loads(Path(p).read_text(encoding="utf-8")) for p in cfg["wf_paths"]]
+    names = {f["id"]: f["name"] for f in flows}
+    total = sum(len(real(f)) for f in flows)
+    ai = sum(1 for f in flows for n in real(f) if n["type"].startswith(LC) and not n["type"].endswith(("lmChatAnthropic", "embeddingsOpenAi", "outputParserStructured")))
+    gates = sum(1 for f in flows for n in real(f) if is_gate(n))
+    img = cfg["images"]
+    archs = sorted(Path(cfg["out"]).parent.joinpath(img).glob("arch-*.svg"))
+    arch_by_idx = {int(re.match(r"arch-(\d+)", a.name).group(1)): a.name for a in archs}
+    fig = [0]
+
+    def figure(src, cap, style=""):
+        fig[0] += 1
+        return f'<figure><img src="{img}/{src}" {style}><figcaption>Figure {fig[0]}. {cap}</figcaption></figure>'
+
+    body = [f"""<div class="cover"><div class="kicker">{e(cfg['kicker'])}</div><h1>{e(cfg['title'])}</h1>
+<div class="sub">{e(cfg['subtitle'])}</div>
+<div class="stats"><div class="stat"><b>{len(flows)}</b><span>n8n workflows</span></div><div class="stat"><b>{total}</b><span>nodes</span></div>
+<div class="stat"><b>{ai}</b><span>AI steps (Claude)</span></div><div class="stat"><b>{gates}</b><span>human gates</span></div></div>
+<div class="meta">Kamran Qadir · Software Architect · {e(cfg.get('date', 'November 2026'))}<br>{e(cfg.get('disclaimer', ''))}</div></div>"""]
+    body.append(cfg.get("sections_before", ""))
+    body.append('<h2 class="pb">Solution architecture</h2>')
+    body.append(figure(arch_by_idx[0], "Solution architecture generated from the workflow JSON: inputs on the left, workflows in the middle, systems on the right; Claude above, human gates and audit below."))
+    body.append(f"""<table><tr><th>Workflow</th><th>Trigger</th><th>Nodes</th><th>AI</th><th>Gates</th><th>n8n id</th></tr>{wf_table(flows, cfg.get('triggers', {}))}</table>""")
+    for k, f in enumerate(flows, 1):
+        w = cfg["workflows"].get(f["id"], {})
+        L, models, logic = classify(f, cfg["systems"], names)
+        body.append(f'<h2 class="pb">Workflow {k}: {e(re.sub(r"^\d+\s+", "", short(f["name"])))}</h2>')
+        if w.get("purpose"):
+            body.append(f"<p>{w['purpose']}</p>")
+        if k in arch_by_idx:
+            body.append(figure(arch_by_idx[k], f"Architecture of “{e(short(f['name']))}”: {len(real(f))} nodes, {len(L['gate'])} human gate(s); {logic} rule and mapping nodes are summarised, not drawn."))
+        if w.get("steps"):
+            body.append("<h3>How it works</h3><ol>" + "".join(f"<li>{s}</li>" for s in w["steps"]) + "</ol>")
+        if L["gate"]:
+            body.append('<div class="box warn"><b>Human gates in this workflow:</b> ' + "; ".join(e(g) for g in L["gate"]) + ". A gate that times out counts as not approved.</div>")
+        if w.get("n8n"):
+            body.append(figure(w["n8n"], w.get("n8n_caption", f"The workflow in the n8n editor (imported from <code>{e(f['id'])}</code>). Red triangles mark nodes waiting for credentials.")))
+    body.append(f'<h2 class="pb">Governance and human gates</h2>{cfg.get("governance", "")}'
+                f'<h3>Gate register ({gates} gates, read from the workflows)</h3>'
+                f'<table><tr><th>Workflow</th><th>Gate</th><th>Slack channel</th><th>Role</th><th>Timeout</th></tr>{gate_rows(flows)}</table>')
+    body.append(cfg.get("sections_after", ""))
+    body.append(f'<h2 class="pb">Appendix A. Node inventory ({total} nodes)</h2><table class="small"><tr><th>Workflow</th><th>Node</th><th>Type</th></tr>{inventory(flows)}</table>')
+    css = (Path(__file__).parent / "doc.css").read_text(encoding="utf-8") + EXTRA_CSS
+    out = Path(cfg["out"]).resolve()
+    out.write_text(f"<!doctype html><html><head><meta charset='utf-8'><title>{e(cfg['title'])}</title><style>{css}</style></head><body>{''.join(body)}</body></html>", encoding="utf-8")
+    pdf = out.with_suffix(".pdf")
+    prof = Path(os.environ.get("TEMP", "/tmp")) / "designdoc-chrome"
+    subprocess.run([CHROME, "--headless=new", "--disable-gpu", f"--user-data-dir={prof}", "--no-pdf-header-footer",
+                    f"--print-to-pdf={pdf}", out.as_uri()], check=True, capture_output=True, timeout=180)
+    print(f"{pdf}  ({len(flows)} workflows, {total} nodes, {ai} AI steps, {gates} gates)")
+    return pdf
+
+
+EXTRA_CSS = """
+ol { margin: 0 0 8pt 16pt; padding: 0; } li { margin-bottom: 3pt; }
+figure img[src$='.svg'] { width: 100%; }
+table.small td { font-size: 8.4pt; padding: 2pt 5pt; }
+"""

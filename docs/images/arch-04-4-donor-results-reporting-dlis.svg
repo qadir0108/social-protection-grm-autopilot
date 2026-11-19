@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="245" viewBox="0 0 1500 245" font-family="Segoe UI, Arial, sans-serif"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker></defs><rect width="1500" height="245" fill="#ffffff"/><text x="24" y="36" font-size="22" font-weight="700" fill="#0f172a">4 Donor Results Reporting (DLIs)</text><text x="24" y="60" font-size="13" fill="#475569">Social Protection GRM Autopilot · workflow architecture · id SPGDonorReporting</text><rect x="24" y="84" width="269" height="67" rx="10" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5"/>
+<rect x="24" y="84" width="269" height="30" rx="10" fill="#1d4ed8"/><rect x="24" y="104" width="269" height="10" fill="#1d4ed8"/>
+<text x="36" y="104" fill="#fff" font-size="14" font-weight="700">Inputs</text>
+<text x="36" y="134" font-size="13" fill="#1f2937" xml:space="preserve">• Schedule: Quarter end (+5 days)</text>
+<rect x="319" y="84" width="269" height="101" rx="10" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1.5"/>
+<rect x="319" y="84" width="269" height="30" rx="10" fill="#7c3aed"/><rect x="319" y="104" width="269" height="10" fill="#7c3aed"/>
+<text x="331" y="104" fill="#fff" font-size="14" font-weight="700">AI (Claude)</text>
+<text x="331" y="134" font-size="13" fill="#1f2937" xml:space="preserve">• Draft results narrative (LLM</text>
+<text x="331" y="151" font-size="13" fill="#1f2937" xml:space="preserve">  chain)</text>
+<text x="331" y="168" font-size="13" fill="#1f2937" xml:space="preserve">• Model: claude-opus-5-5</text>
+<rect x="614" y="84" width="269" height="84" rx="10" fill="#fff1f2" stroke="#fecdd3" stroke-width="1.5"/>
+<rect x="614" y="84" width="269" height="30" rx="10" fill="#be123c"/><rect x="614" y="104" width="269" height="10" fill="#be123c"/>
+<text x="626" y="104" fill="#fff" font-size="14" font-weight="700">Human gates</text>
+<text x="626" y="134" font-size="13" fill="#1f2937" xml:space="preserve">• M&amp;E lead approves report</text>
+<text x="626" y="151" font-size="13" fill="#1f2937" xml:space="preserve">  (#grm-me)</text>
+<rect x="909" y="84" width="269" height="101" rx="10" fill="#f0fdfa" stroke="#99f6e4" stroke-width="1.5"/>
+<rect x="909" y="84" width="269" height="30" rx="10" fill="#0f766e"/><rect x="909" y="104" width="269" height="10" fill="#0f766e"/>
+<text x="921" y="104" fill="#fff" font-size="14" font-weight="700">Systems</text>
+<text x="921" y="134" font-size="13" fill="#1f2937" xml:space="preserve">• Postgres ×3</text>
+<text x="921" y="151" font-size="13" fill="#1f2937" xml:space="preserve">• Google Drive</text>
+<text x="921" y="168" font-size="13" fill="#1f2937" xml:space="preserve">• Gmail</text>
+<rect x="1204" y="84" width="269" height="84" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+<rect x="1204" y="84" width="269" height="30" rx="10" fill="#334155"/><rect x="1204" y="104" width="269" height="10" fill="#334155"/>
+<text x="1216" y="104" fill="#fff" font-size="14" font-weight="700">Outputs &amp; audit</text>
+<text x="1216" y="134" font-size="13" fill="#1f2937" xml:space="preserve">• Slack notification</text>
+<text x="1216" y="151" font-size="13" fill="#1f2937" xml:space="preserve">• Audit log (Postgres)</text>
+<path d="M293,130 C306.0,130 306.0,130 319,130" fill="none" stroke="#64748b" stroke-width="1.6"  marker-end="url(#ah)"/>
+<path d="M588,130 C601.0,130 601.0,130 614,130" fill="none" stroke="#64748b" stroke-width="1.6"  marker-end="url(#ah)"/>
+<path d="M883,130 C896.0,130 896.0,130 909,130" fill="none" stroke="#64748b" stroke-width="1.6"  marker-end="url(#ah)"/>
+<path d="M1178,130 C1191.0,130 1191.0,130 1204,130" fill="none" stroke="#64748b" stroke-width="1.6"  marker-end="url(#ah)"/>
+<text x="24" y="223" font-size="12" fill="#64748b">14 nodes · 3 deterministic rule / routing / mapping nodes not shown · 1 human gate · Slack approvals time out to &#x27;not approved&#x27; (fail-closed)</text></svg>
