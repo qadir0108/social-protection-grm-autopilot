@@ -39,3 +39,14 @@ python tools/build_doc.py            # PDF via headless Chrome; diagrams from to
 Import into n8n with `n8n import:workflow`; set `CASE_API_URL`, `BIOMETRIC_API_URL`, `SMS_GW_URL`, `GRM_MAIL_FROM`, `CNIC_SALT`, plus Oracle Database (primary + standby), SMTP, Slack and Anthropic credentials. Workflows import inactive.
 
 AI transformation blueprint for BISP by Kamran Qadir, who was Software Development Consultant on the Benazir Income Support Programme (BISP) platform, 2012–2016: the grievance, payment and reporting processes he worked on, re-designed with AI agents, n8n and human approval gates. Independent work; it contains no beneficiary data. MIT licence.
+
+---
+
+## About the author
+
+**Kamran Qadir** is a software, AI and data consultant and the founder of [Transynq](https://transynq.io), a transport management system.
+
+- [Case study: grievance redress and payment assurance](https://kamranqadir.com/projects/social-protection-grm-autopilot)
+- [Social protection MIS consulting](https://kamranqadir.com/consulting/public-sector/social-protection-systems)
+
+[kamranqadir.com](https://kamranqadir.com) · [More repositories](https://qadir0108.github.io/open-source/) · [LinkedIn](https://www.linkedin.com/in/kamranqadir)
