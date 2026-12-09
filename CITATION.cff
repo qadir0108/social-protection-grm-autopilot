@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this blueprint, please cite it as below."
+title: "Social Protection GRM Autopilot: AI grievance redress and payment assurance for cash-transfer programmes"
+abstract: "A blueprint of 5 n8n workflows on an on-premise Oracle Database on Exadata, with Claude for translation, classification and summaries and officers deciding every case, for grievance redress and payment assurance in national cash-transfer programmes."
+type: software
+license: MIT
+date-released: "2026-11-19"
+url: "https://kamranqadir.com/projects/social-protection-grm-autopilot"
+repository-code: "https://github.com/qadir0108/social-protection-grm-autopilot"
+keywords:
+  - social protection
+  - grievance redress
+  - n8n
+  - claude
+  - oracle
+  - cash transfer
+  - transynq
+authors:
+  - family-names: Qadir
+    given-names: Kamran
+    website: "https://kamranqadir.com"
